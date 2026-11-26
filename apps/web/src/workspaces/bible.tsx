@@ -83,7 +83,7 @@ export function BibleWorkspace() {
   return (
     <div className="bible">
       <PageBand
-        index="CANON · 03"
+        index={t("bible.ui.canonIndex")}
         title={t("bible.title")}
         meta={
           bible ? (
@@ -118,7 +118,7 @@ export function BibleWorkspace() {
       ) : bible ? (
         <div className="bible__spread">
           <aside className="bible__rail" aria-label={t("bible.railLabel")}>
-            <p className="bible__rail-title">CANON SPREAD</p>
+            <p className="bible__rail-title">{t("bible.ui.canonSpread")}</p>
             {SECTION_TABS.map((tab, index) => {
               const count = countForSection(bible, tab.id);
               const name = t(`bible.tabs.${tab.id}`);
@@ -246,7 +246,7 @@ function IntentSection({ bible }: { bible: StoryBible }) {
           § 01
         </span>
         <h2 className="bible__section-title">{t("bible.intent.title")}</h2>
-        <span className="bible__section-en">INTENT</span>
+        <span className="bible__section-en">{t("bible.ui.intent")}</span>
         {intent?.currentFocus ? (
           <span className="bible__section-sub">
             {t("bible.intent.currentFocus", { value: intent.currentFocus })}
@@ -342,7 +342,7 @@ function OutlineSection({ bible }: { bible: StoryBible }) {
           § 02
         </span>
         <h2 className="bible__section-title">{t("bible.outline.title")}</h2>
-        <span className="bible__section-en">OUTLINE</span>
+        <span className="bible__section-en">{t("bible.ui.outline")}</span>
         <span className="bible__section-sub">{t("bible.outline.count", { count: nodes.length })}</span>
       </header>
       <div className="bible__section-body bible__section-body--fill">
@@ -414,7 +414,7 @@ function EntitySection({ bible }: { bible: StoryBible }) {
           § 03
         </span>
         <h2 className="bible__section-title">{t("bible.entities.title")}</h2>
-        <span className="bible__section-en">CANON ENTITIES</span>
+        <span className="bible__section-en">{t("bible.ui.entities")}</span>
         <span className="bible__section-sub">{t("bible.entities.count", { count: bible.entities.length })}</span>
       </header>
       <div className="bible__section-body">
@@ -468,7 +468,7 @@ function FactSection({ bible }: { bible: StoryBible }) {
           § 04
         </span>
         <h2 className="bible__section-title">{t("bible.facts.title")}</h2>
-        <span className="bible__section-en">FACTS</span>
+        <span className="bible__section-en">{t("bible.ui.facts")}</span>
         <span className="bible__section-sub">{t("bible.facts.count", { count: facts.length })}</span>
       </header>
       <div className="bible__section-body bible__section-body--fill">
@@ -530,7 +530,7 @@ function RelationSection({ bible }: { bible: StoryBible }) {
           § 05
         </span>
         <h2 className="bible__section-title">{t("bible.relations.title")}</h2>
-        <span className="bible__section-en">RELATIONS</span>
+        <span className="bible__section-en">{t("bible.ui.relations")}</span>
         <span className="bible__section-sub">
           {t("bible.relations.count", { count: bible.relationships.length })}
         </span>
@@ -574,7 +574,7 @@ function TimelineSection({ bible }: { bible: StoryBible }) {
           § 06
         </span>
         <h2 className="bible__section-title">{t("bible.timeline.title")}</h2>
-        <span className="bible__section-en">TIMELINE</span>
+        <span className="bible__section-en">{t("bible.ui.timeline")}</span>
         <span className="bible__section-sub">{t("bible.timeline.count", { count: bible.timeline.length })}</span>
       </header>
       <div className="bible__section-body">
@@ -609,7 +609,7 @@ function ForeshadowSection({ bible }: { bible: StoryBible }) {
           § 07
         </span>
         <h2 className="bible__section-title">{t("bible.foreshadows.title")}</h2>
-        <span className="bible__section-en">FORESHADOW</span>
+        <span className="bible__section-en">{t("bible.ui.foreshadow")}</span>
         <span className="bible__section-sub">
           {t("bible.foreshadows.count", { count: bible.foreshadows.length })}
         </span>

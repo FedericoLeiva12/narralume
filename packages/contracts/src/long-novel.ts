@@ -105,6 +105,8 @@ export const DryRunResultSchema = z.object({
       sourceId: z.string(),
       label: z.string(),
       impact: z.string(),
+      code: z.string().optional(),
+      vars: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
       severity: z.enum(["info", "warning"]),
     }),
   ),

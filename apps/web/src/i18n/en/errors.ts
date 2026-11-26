@@ -47,6 +47,7 @@ export const errors: typeof errorsZh = {
     routeNotFound: "The API endpoint does not exist.",
   },
   message: {
+    projectLanguageBusy: "Finish or cancel active tasks before changing the book language.",
     planningMemoryStale: "Manuscripts, entity details or author decisions changed. Generate a new plan before continuing.",
     modelCapacityUnknown: "Model capacity is unverified. Verify context and output capacity in model settings.",
     reviewSourceChanged: "Author commitments or manuscripts changed during verification. Run the review again.",

@@ -150,7 +150,53 @@ describe("SqliteLongNovelRepository", () => {
     });
   });
 
-  it("keeps predictions non-canon and reports dry-run consequences", () => {
+  it.each([
+    ["zh-CN", "睡眠整理"],
+    ["en", "Memory consolidation"],
+    ["es", "Consolidación de memorias"],
+  ])(
+    "consolidates memories in the %s book language without rewriting their content",
+    (language, title) => {
+      database.raw
+        .prepare("UPDATE projects SET language = ? WHERE id = ?")
+        .run(language, "p1");
+      const content = "La carta decía: «守灯人».";
+      state.upsertSummary({
+        id: "summary-language",
+        projectId: "p1",
+        scopeType: "chapter",
+        scopeId: "chapter-1",
+        summary: content,
+        stateDelta: {},
+        sourceHash: "language-hash",
+        createdAt: now,
+      });
+      longNovel.rebuildMemories("p1", now);
+      const first = longNovel.consolidateSleep("p1", now)!;
+      expect(first.title).toBe(title);
+      expect(first.content).toContain(content);
+      database.raw
+        .prepare("UPDATE narrative_memories SET title = ? WHERE id = ?")
+        .run("睡眠整理", first.id);
+      const refreshed = longNovel.consolidateSleep("p1", now)!;
+      expect(refreshed).toMatchObject({
+        id: first.id,
+        title,
+        content: first.content,
+        sourceHash: first.sourceHash,
+      });
+      expect(
+        database.raw
+          .prepare("SELECT title FROM text_segments WHERE source_id = ?")
+          .get(first.id),
+      ).toEqual({ title });
+    },
+  );
+
+  it.each(["zh-CN", "en", "es"])("grounds predictions in %s", (language) => {
+    database.raw
+      .prepare("UPDATE projects SET language = ? WHERE id = ?")
+      .run(language, "p1");
     const book = story.insertOutlineNode(
       createOutlineNode({
         id: "book",
@@ -283,10 +329,37 @@ describe("SqliteLongNovelRepository", () => {
     const beforeFacts = canon.listEffectiveFacts("p1");
     const predictions = longNovel.generatePredictions(
       "p1",
-      { direction: "让她主动下潜", horizon: 3, count: 2 },
+      { direction: "让她主动下潜", horizon: 3, count: 5 },
       now,
     );
-    expect(predictions).toHaveLength(2);
+    expect(predictions).toHaveLength(5);
+    const relationship = predictions.find((item) =>
+      item.sourceIds.includes("relationship-1"),
+    )!;
+    expect(relationship.impact.join(" ")).toContain("0.6");
+    expect(relationship.impact.join(" ")).toContain("林昭 / 守灯人");
+    const fact = predictions.find((item) => item.sourceIds.includes("fact-1"))!;
+    expect(fact.summary).toContain("深水");
+    expect(fact.impact.join(" ")).toContain(
+      language === "es" ? "bloqueado" : language === "en" ? "Locked" : "锁定",
+    );
+    if (language === "es") {
+      expect(relationship.summary).toMatch(
+        /^Siguiendo «让她主动下潜», plantea /,
+      );
+      expect(fact.summary).toMatch(/^Siguiendo «让她主动下潜», haz /);
+    }
+    const chapter = predictions.find((item) =>
+      item.sourceIds.includes("chapter-1"),
+    )!;
+    expect(chapter.impact.join(" ")).toContain("林昭必须决定是否下潜");
+    for (const prediction of predictions) {
+      expect(prediction.impact).toHaveLength(2);
+      expect(prediction.risks).toHaveLength(2);
+      expect(JSON.stringify(prediction)).not.toMatch(
+        /\{(?:direction|title|value|subject|conflict)\}/,
+      );
+    }
     expect(predictions[0]).toMatchObject({
       status: "candidate",
       stale: false,
@@ -294,19 +367,47 @@ describe("SqliteLongNovelRepository", () => {
     });
     expect(canon.listEffectiveFacts("p1")).toEqual(beforeFacts);
 
+    const dryRun = longNovel.dryRun(
+      "p1",
+      "让林昭克服恐惧，改写潮汐灯塔和失灯之夜并丢弃铜钥匙",
+    );
+    expect(dryRun.findings.map((finding) => finding.code)).toEqual(
+      expect.arrayContaining([
+        "entity",
+        "fact",
+        "relationship",
+        "timeline-direct",
+        "timeline-downstream",
+        "foreshadow",
+        "foreshadow-dependent",
+        "outline",
+        "outline-descendant",
+      ]),
+    );
     expect(
-      longNovel.dryRun("p1", "让林昭克服恐惧，改写失灯之夜并丢弃铜钥匙"),
+      dryRun.findings.find((finding) => finding.sourceId === "hero"),
     ).toMatchObject({
+      label: "林昭",
+      code: "entity",
+      vars: { name: "林昭" },
+    });
+    expect(dryRun).toMatchObject({
       safeToProceed: false,
       findings: expect.arrayContaining([
         expect.objectContaining({ kind: "entity", sourceId: "hero" }),
         expect.objectContaining({ kind: "fact", sourceId: "fact-1" }),
-        expect.objectContaining({ kind: "timeline", sourceId: "event-direct" }),
+        expect.objectContaining({
+          kind: "timeline",
+          sourceId: "event-direct",
+        }),
         expect.objectContaining({
           kind: "timeline",
           sourceId: "event-downstream",
         }),
-        expect.objectContaining({ kind: "foreshadow", sourceId: "clue-door" }),
+        expect.objectContaining({
+          kind: "foreshadow",
+          sourceId: "clue-door",
+        }),
         expect.objectContaining({ kind: "outline", sourceId: "chapter-1" }),
       ]),
     });
@@ -329,7 +430,7 @@ describe("SqliteLongNovelRepository", () => {
 
     const refreshed = longNovel.generatePredictions(
       "p1",
-      { direction: "让她主动下潜", horizon: 3, count: 2 },
+      { direction: "让她主动下潜", horizon: 3, count: 5 },
       "2026-08-10T01:00:00.000Z",
     );
     expect(refreshed[0]).toMatchObject({ status: "candidate", stale: false });

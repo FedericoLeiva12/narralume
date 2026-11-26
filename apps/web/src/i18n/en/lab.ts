@@ -1,6 +1,12 @@
 import type { lab as labZh } from "../zh/lab";
 
 export const lab: typeof labZh = {
+  ui: {
+    score: "score",
+    preview: "PREVIEW-01",
+    fingerprint: "fingerprint",
+    loomIndex: "LOOM · L2",
+  },
   title: "Narrative Lab",
   meta: "Semantic search · Plot predictions · Impact preview · Story memory",
   missing: {
@@ -62,6 +68,24 @@ export const lab: typeof labZh = {
     empty: "No memories stored yet",
   },
   dryRun: {
+    impacts: {
+      entity: "Affects the character/setting “{name}” and its associated facts.",
+      fact: "Recheck whether the canon fact “{predicate}” still holds.",
+      relationship: "Recheck the relationship “{relation}” and both parties’ motivations.",
+      timelineDirect: "This timeline event directly involves the changed entity; recheck its outcome.",
+      timelineDownstream: "This event is downstream of “{title}” in the causal chain and needs revalidation.",
+      foreshadow: "This change affects an unresolved clue; check its payoff window.",
+      foreshadowDependent: "This clue depends on “{title}”; upstream changes affect its payoff conditions.",
+      outline: "This outline node is mentioned directly; recheck its goal, conflict and outcome.",
+      outlineDescendant: "This node is downstream of “{title}”; review it along with the upstream change.",
+    },
+    kinds: {
+      entity: "Character/setting",
+      fact: "Canon fact",
+      timeline: "Timeline",
+      foreshadow: "Foreshadow",
+      outline: "Outline",
+    },
     title: "Impact preview",
     intro:
       "Before making a change, check which settings, chapters, and story states it would affect.",

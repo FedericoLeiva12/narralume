@@ -3,6 +3,18 @@ import { storyState } from "./story-state";
 import { knowledge } from "./knowledge";
 
 export const bible: typeof bibleZh = {
+  ui: {
+    candidateDesk: "AI · CANDIDATE DESK",
+    canonSpread: "CANON SPREAD",
+    intent: "INTENT",
+    outline: "OUTLINE",
+    entities: "CANON ENTITIES",
+    facts: "FACTS",
+    relations: "RELATIONS",
+    timeline: "TIMELINE",
+    foreshadow: "FORESHADOW",
+    canonIndex: "CANON · 03",
+  },
   lineProposals: {
     title: "Story line progress proposals", hint: "Stage reviews propose changes from committed manuscript summaries. Only accepted items update story lines; next developments remain plans.",
     empty: "No progress proposals yet. Review them here after a continuous-writing stage review.", stale: "Story lines or evidence changed. Pending proposals cannot be applied. Reject them or wait for a new stage review.",

@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { setLocale } from "../src/i18n";
+import { setLocale, translate } from "../src/i18n";
 import { LabWorkspace } from "../src/workspaces/lab";
 
 /* 长篇推演：语义检索、剧情预测、故事记忆与影响预演。 */
@@ -238,3 +238,106 @@ describe("长篇推演", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+it.each([
+  [
+    "es",
+    "Afecta al personaje o elemento «角色 Ana» y a sus hechos relacionados.",
+    "Este acontecimiento pertenece a la cadena causal posterior a «原文» y debe revisarse.",
+  ],
+  [
+    "en",
+    "Affects the character/setting “角色 Ana” and its associated facts.",
+    "This event is downstream of “原文” in the causal chain and needs revalidation.",
+  ],
+] as const)(
+  "renders impact explanations in the %s UI without translating evidence",
+  async (locale, entityImpact, downstreamImpact) => {
+    setLocale(locale);
+    const codes = [
+      "entity",
+      "fact",
+      "relationship",
+      "timeline-direct",
+      "timeline-downstream",
+      "foreshadow",
+      "foreshadow-dependent",
+      "outline",
+      "outline-descendant",
+    ];
+    const findings = codes.map((code, index) => ({
+      code,
+      sourceId: `source-${index}`,
+      label: `证据 ${index}`,
+      kind: "entity",
+      severity: "warning",
+      impact: `旧说明 ${index}`,
+      vars: {
+        name: "角色 Ana",
+        predicate: "拥有",
+        relation: "同盟",
+        title: "原文",
+      },
+    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (
+          url === "/api/projects/p-1/predictions" ||
+          url.startsWith("/api/projects/p-1/memories")
+        )
+          return json([]);
+        if (url === "/api/projects/p-1/dry-run")
+          return json({
+            fingerprint: "f".repeat(64),
+            safeToProceed: false,
+            findings: [
+              ...findings,
+              {
+                sourceId: "legacy",
+                label: "原文引用",
+                kind: "fact",
+                severity: "info",
+                impact: "Una explicación anterior sin código.",
+              },
+            ],
+          });
+        throw new Error(`unexpected request ${url}`);
+      }),
+    );
+    renderLab();
+    fireEvent.change(
+      screen.getByLabelText(translate(locale, "lab.dryRun.inputLabel")),
+      { target: { value: "Mover a Ana" } },
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: translate(locale, "lab.dryRun.submit"),
+      }),
+    );
+    expect(
+      await screen.findByText(
+        (_text, element) =>
+          element?.tagName === "P" &&
+          element.textContent?.endsWith(entityImpact) === true,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        (_text, element) =>
+          element?.tagName === "P" &&
+          element.textContent?.endsWith(downstreamImpact) === true,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Una explicación anterior sin código/),
+    ).toBeInTheDocument();
+    for (let index = 0; index < codes.length; index++) {
+      expect(screen.getByText(`证据 ${index}`)).toBeInTheDocument();
+      expect(
+        screen.queryByText(new RegExp(`旧说明 ${index}`)),
+      ).not.toBeInTheDocument();
+    }
+  },
+);

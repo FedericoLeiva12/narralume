@@ -277,6 +277,8 @@ export const RestoreBackupRequestSchema = z.object({
 });
 
 export const QualityIssueSchema = z.object({
+  code: z.string().optional(),
+  vars: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
   id: z.string(),
   category: z.enum([
     "structure",

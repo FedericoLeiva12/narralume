@@ -1,5 +1,9 @@
 /* 写作台（studio）模块文案：稿目 / 编辑器 / 审稿 / 修订 / 故事变化 / 批注 / 版本 / 选区 / AI 任务 / 共创沙盒。 */
 export const studio = {
+  ui: {
+    recycleBin: "RECYCLE BIN",
+    deskIndex: "DESK · 04",
+  },
   header: {
     title: "写作台",
     modeSwitchAria: "写作模式",
@@ -68,6 +72,7 @@ export const studio = {
     draftUnsynced: "草稿未同步",
     archive: "移入回收站",
     versionSaved: "版本已写入",
+    wordStats: "{count} 词 · 选中 {selected} 词",
     stats: "{count} 字 · 选中 {selected} 字",
     savingVersion: "入版中…",
     saveVersion: "保存新版本",

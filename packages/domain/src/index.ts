@@ -1,3 +1,9 @@
+import {
+  DEFAULT_PROJECT_LANGUAGE,
+  normalizeProjectLanguage,
+} from "./language.js";
+export * from "./language.js";
+
 export type IsoDateTime = string;
 export type ProjectId = string;
 
@@ -57,7 +63,8 @@ export function createProject(input: CreateProjectInput): Project {
     title,
     subtitle: normalizeOptionalText(input.subtitle),
     premise: normalizeOptionalText(input.premise),
-    language: input.language?.trim() || "zh-CN",
+    language:
+      normalizeProjectLanguage(input.language) ?? DEFAULT_PROJECT_LANGUAGE,
     phase: "idea",
     archivedAt: null,
     createdAt: input.now,

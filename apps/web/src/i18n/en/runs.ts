@@ -1,6 +1,11 @@
 import type { runs as runsZh } from "../zh/runs";
 
 export const runs: typeof runsZh = {
+  ui: {
+    issue: "ISSUE NO.",
+    run: "RUN",
+    ledgerIndex: "LEDGER · L1",
+  },
   title: "Run Center",
   volumeMeta: "{runs} runs / {issues} issues",
   issueArchiveLabel: "Issue archive",

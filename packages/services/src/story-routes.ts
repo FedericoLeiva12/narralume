@@ -259,6 +259,32 @@ export function registerStoryRoutes(
             "The project details have changed; refresh before editing again",
             409,
           );
+        if (
+          input.language !== undefined &&
+          input.language !== latest.language
+        ) {
+          const active = database.raw
+            .prepare(
+              "SELECT id FROM runs WHERE project_id = ? AND status NOT IN ('completed', 'cancelled', 'failed') LIMIT 1",
+            )
+            .get(projectId);
+          const session = database.raw
+            .prepare(
+              "SELECT id FROM autopilot_sessions WHERE project_id = ? AND status NOT IN ('completed', 'cancelled', 'failed') LIMIT 1",
+            )
+            .get(projectId);
+          const goal = database.raw
+            .prepare(
+              "SELECT id FROM assistant_long_goals WHERE project_id = ? AND status NOT IN ('completed', 'cancelled', 'failed') LIMIT 1",
+            )
+            .get(projectId);
+          if (active || session || goal)
+            throw new StoryRouteError(
+              "project.language.busy",
+              "Finish or cancel active tasks before changing the book language",
+              409,
+            );
+        }
         const updatedAt = nextUpdatedAt(latest.updatedAt);
         if (input.cover)
           applyCoverMutation(database, projectId, input.cover, updatedAt);

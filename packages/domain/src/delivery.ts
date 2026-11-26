@@ -95,6 +95,8 @@ export interface ProjectBackup {
 }
 
 export interface QualityIssue {
+  code?: string;
+  vars?: Readonly<Record<string, string | number>>;
   id: string;
   category: "structure" | "manuscript" | "canon" | "continuity" | "workflow";
   severity: "info" | "warning" | "error";

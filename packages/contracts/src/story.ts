@@ -1,4 +1,10 @@
 import { z } from "zod";
+import { PROJECT_LANGUAGES, normalizeProjectLanguage } from "@narralume/domain";
+export {
+  PROJECT_LANGUAGES,
+  PROJECT_LANGUAGE_PROFILES,
+  DEFAULT_PROJECT_LANGUAGE,
+} from "@narralume/domain";
 
 const IdSchema = z.string().trim().min(1).max(200);
 const TimestampSchema = z.string().min(1);
@@ -14,7 +20,10 @@ export const ProjectPhaseSchema = z.enum([
 ]);
 
 /** 作品创作语言：决定 AI 指令与产出的语言，与界面语言无关。 */
-export const ProjectLanguageSchema = z.enum(["zh-CN", "en"]);
+export const ProjectLanguageSchema = z.preprocess(
+  (value) => normalizeProjectLanguage(value) ?? value,
+  z.enum(PROJECT_LANGUAGES),
+);
 export type ProjectLanguage = z.infer<typeof ProjectLanguageSchema>;
 
 export const ProjectSchema = z.object({

@@ -58,6 +58,7 @@ export const common: typeof commonZh = {
     enabled: "Enabled",
     disabled: "Disabled",
     selected: "{count} selected",
+    words: "{count} words",
     characters: "{count} characters",
   },
   time: {

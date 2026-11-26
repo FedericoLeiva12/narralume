@@ -119,6 +119,20 @@ afterEach(() => {
 });
 
 describe("藏书室", () => {
+  it("offers Spanish books independently from the interface language", async () => {
+    const fetchMock = stubBaseFetch();
+    vi.stubGlobal("fetch", fetchMock);
+    renderShelf();
+    await screen.findAllByText("潮汐灯塔");
+    fireEvent.click(screen.getByRole("button", { name: /空白建书/ }));
+    const option = await screen.findByRole("option", { name: "Español" });
+    expect(option).toHaveValue("es");
+    const select = option.closest("select")!;
+    fireEvent.change(select, { target: { value: "es" } });
+    expect(select).toHaveValue("es");
+    expect(screen.getByRole("dialog", { name: "空白建书" })).toBeInTheDocument();
+  });
+
   it("打开作品后进入项目概览", async () => {
     vi.stubGlobal("fetch", stubBaseFetch());
     renderShelf();

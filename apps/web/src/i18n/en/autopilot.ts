@@ -1,6 +1,10 @@
 import type { autopilot as autopilotZh } from "../zh/autopilot";
 
 export const autopilot: typeof autopilotZh = {
+  ui: {
+    step: "STEP {number}",
+    quickIndex: "QUICK · Q1",
+  },
   entities: {
     title: "New story elements in the plan",
     hint: "The plan proposes new characters, places, or other story elements. Review their purpose and rationale. Adoption adds them to the entity library; chapters in this window are created after your decisions.",

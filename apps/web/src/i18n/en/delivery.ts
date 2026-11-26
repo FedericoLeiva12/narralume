@@ -1,6 +1,74 @@
 import type { delivery as deliveryZh } from "../zh/delivery";
 
 export const delivery: typeof deliveryZh = {
+  ui: {
+    assets: "PRODUCTION ASSETS",
+    scope: "Scope",
+    pressIndex: "PRESS · 05",
+  },
+  quality: {
+  "issues": {
+    "premise": {
+      "message": "The book has no premise.",
+      "suggestion": "Add the core conflict to author intent."
+    },
+    "promise": {
+      "message": "The reading promise is not defined.",
+      "suggestion": "Complete and lock the author intent."
+    },
+    "chapters": {
+      "message": "The outline has no chapters.",
+      "suggestion": "Create chapters or run rolling planning first."
+    },
+    "manuscript": {
+      "message": "There is no manuscript to deliver.",
+      "suggestion": "Write, import or adopt at least one scene."
+    },
+    "emptyDocument": {
+      "message": "“{title}” is still empty.",
+      "suggestion": "Write content or archive this draft."
+    },
+    "candidateFacts": {
+      "message": "{candidateFacts} canon facts await a decision.",
+      "suggestion": "Confirm, promote or discard candidates in Story."
+    },
+    "unresolvedForeshadows": {
+      "message": "{unresolvedForeshadows} foreshadows remain unresolved.",
+      "suggestion": "Before exporting, confirm these are intentional open threads."
+    },
+    "openComments": {
+      "message": "{openComments} manuscript comments remain open.",
+      "suggestion": "Resolve them or intentionally keep them for a later revision."
+    },
+    "style": {
+      "message": "No style profile is active.",
+      "suggestion": "Extract a profile from a sample or create one manually."
+    }
+  },
+  "gates": {
+    "author-promise": {
+      "label": "Reading promise defined",
+      "message": "Define the core experience promised to readers."
+    },
+    "chapter-plan": {
+      "label": "Chapter structure established",
+      "message": "Create at least one chapter to verify the export structure."
+    },
+    "chapter-commitment": {
+      "label": "Planned chapters committed",
+      "message": "Committed {committedChapters}/{chapters} chapters. Unfinished chapters remain visible regardless of the score."
+    },
+    "manuscript-present": {
+      "label": "Manuscript ready for delivery checks",
+      "message": "Current manuscript: {manuscriptCharacters} characters. At least 1,000 are required for delivery checks."
+    },
+    "no-blocking-errors": {
+      "label": "No blocking structure or manuscript errors",
+      "message": "Resolve every issue marked as blocking first."
+    }
+  }
+},
+
   requiredState: {
     seal: "付",
     title: "Delivery",

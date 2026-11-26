@@ -1,18 +1,19 @@
 import { useSyncExternalStore } from "react";
 
 import { enMessages } from "./en";
+import { esMessages } from "./es";
 import { zhMessages, type Messages } from "./zh";
 
-/* 轻量 i18n：双语字典 + 模块级 locale 单例，React 侧经 useSyncExternalStore 订阅。
-   字典按模块分文件（zh/en 同构，TS 强制两边键形一致），调用侧以点路径取文案。 */
+/* 轻量 i18n：多语字典 + 模块级 locale 单例，React 侧经 useSyncExternalStore 订阅。
+   字典按模块分文件（各语言同构，TS 强制键形一致），调用侧以点路径取文案。 */
 
-export type Locale = "zh-CN" | "en";
-
-export const LOCALES: readonly Locale[] = ["zh-CN", "en"] as const;
+export const LOCALES = ["zh-CN", "en", "es"] as const;
+export type Locale = (typeof LOCALES)[number];
 
 export const LOCALE_LABELS: Record<Locale, string> = {
   "zh-CN": "中文",
   en: "English",
+  es: "Español",
 };
 
 const STORAGE_KEY = "narralume:ui-locale";
@@ -20,6 +21,7 @@ const STORAGE_KEY = "narralume:ui-locale";
 const MESSAGES: Record<Locale, Messages> = {
   "zh-CN": zhMessages,
   en: enMessages,
+  es: esMessages,
 };
 
 type FlattenKeys<T> = {
@@ -64,20 +66,30 @@ export function translate(
   );
 }
 
-function detectInitialLocale(): Locale {
-  try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved === "zh-CN" || saved === "en") return saved;
-  } catch {
-    /* 私密模式下视为未存储 */
+/** UI preferences never read or write the book-language registry or project data. */
+export function localeFromPreferences(saved: string | null, preferred: readonly string[]): Locale {
+  const supported = (tag: string): Locale | null => {
+    const normalized = tag.trim().replaceAll("_", "-").toLowerCase();
+    return LOCALES.find((locale) => locale.toLowerCase() === normalized) ??
+      LOCALES.find((locale) => locale === normalized.split("-")[0]) ??
+      (normalized === "zh" || normalized.startsWith("zh-") ? "zh-CN" : null);
+  };
+  if (saved) {
+    const explicit = supported(saved);
+    if (explicit) return explicit;
   }
-  if (
-    typeof navigator !== "undefined" &&
-    (navigator.language ?? "").toLowerCase().startsWith("zh")
-  ) {
-    return "zh-CN";
+  for (const language of preferred) {
+    const locale = supported(language);
+    if (locale) return locale;
   }
   return "en";
+}
+
+function detectInitialLocale(): Locale {
+  let saved: string | null = null;
+  try { saved = window.localStorage.getItem(STORAGE_KEY); } catch { /* Session-only preference. */ }
+  const preferred = typeof navigator === "undefined" ? [] : [navigator.language, ...(navigator.languages ?? [])].filter(Boolean);
+  return localeFromPreferences(saved, preferred);
 }
 
 let currentLocale: Locale = detectInitialLocale();
@@ -89,13 +101,13 @@ export function getLocale(): Locale {
 }
 
 export function setLocale(locale: Locale): void {
-  if (locale === currentLocale) return;
-  currentLocale = locale;
   try {
     window.localStorage.setItem(STORAGE_KEY, locale);
   } catch {
     /* 私密模式下只保留当前会话状态 */
   }
+  if (locale === currentLocale) return;
+  currentLocale = locale;
   if (typeof document !== "undefined") {
     document.documentElement.lang = locale;
   }

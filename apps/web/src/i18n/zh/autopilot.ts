@@ -1,5 +1,9 @@
 /* AI 快速创作（长篇推演）工作区文案：建书候选、故事罗盘、连续创作会话与舵令。 */
 export const autopilot = {
+  ui: {
+    step: "STEP {number}",
+    quickIndex: "QUICK · Q1",
+  },
   entities: {
     title: "后续规划的新设定",
     hint: "规划提出了新人物、地点或其他设定。逐条查看它们的剧情作用与新增理由，采纳后才会写入实体库；本窗口的章节将在裁定完成后创建。",
@@ -77,7 +81,7 @@ export const autopilot = {
       coreDirection: "核心方向",
       themeQuestions: "持续问题",
       length: "篇幅",
-      lengthValue: "{chapters} 章 · 每章约 {words} 字",
+      lengthValue: "{chapters} 章 · 每章约 {words} 词（中文按字计）",
       name: "名称",
       description: "描述",
       role: "故事作用",
@@ -93,7 +97,7 @@ export const autopilot = {
     themeQuestions: "想持续追问的问题（每行一个）",
     constraints: "不可违背的要求（每行一个）",
     targetChapters: "目标章数",
-    wordsPerChapter: "每章参考字数",
+    wordsPerChapter: "每章参考词数（中文按字计）",
     volumes: "卷数",
     submitUpdate: "更新创作方向",
     submitCreate: "确认创作方向",

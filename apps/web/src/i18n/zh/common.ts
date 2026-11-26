@@ -58,6 +58,7 @@ export const common = {
     enabled: "已启用",
     disabled: "已停用",
     selected: "已选择 {count} 项",
+    words: "{count} 词",
     characters: "{count} 字",
   },
   time: {

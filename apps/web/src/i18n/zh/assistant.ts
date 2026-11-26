@@ -1,4 +1,8 @@
 export const assistant = {
+  ui: {
+    projectAssistant: "PROJECT ASSISTANT",
+    contextInHand: "CONTEXT IN HAND",
+  },
   trigger: {
     open: "打开项目协作",
     title: "项目协作（⌘J）",

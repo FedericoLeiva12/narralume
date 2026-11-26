@@ -239,7 +239,7 @@ describe("自动驾驶", () => {
 
     expect(await screen.findByLabelText("目标章数")).toHaveAttribute("max", "500");
     expect(screen.getByLabelText("卷数")).toHaveAttribute("max", "20");
-    expect(screen.getByLabelText("每章参考字数")).not.toHaveAttribute("max");
+    expect(screen.getByLabelText("每章参考词数（中文按字计）")).not.toHaveAttribute("max");
     expect(screen.getByLabelText("这次写几章")).toHaveAttribute("max", "500");
     fireEvent.click(screen.getByText("高级选项"));
     expect(screen.getByLabelText("向前规划章数")).toHaveAttribute("max", "20");

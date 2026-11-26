@@ -1,3 +1,4 @@
+import { normalizeProjectLanguage } from "@narralume/domain";
 /** AI 腔确定性检测：内置词表与密度阈值。
  *
  *  设计原则：单词命中不报，密度或计数超标才报 major——既避免为一次口癖
@@ -110,10 +111,41 @@ function negationFlipIssue(content: string): ProseLintIssue | null {
   };
 }
 
-export function proseLintIssues(content: string): ProseLintIssue[] {
+export function proseLintIssues(
+  content: string,
+  language = "zh-CN",
+): ProseLintIssue[] {
+  language = normalizeProjectLanguage(language) ?? "zh-CN";
+  if (language === "es") return spanishProseIssues(content);
+  if (language !== "zh-CN") return [];
   return [
     weakAdverbIssue(content),
     clicheIssue(content),
     negationFlipIssue(content),
   ].filter((issue): issue is ProseLintIssue => issue !== null);
+}
+
+/** Conservative repetition rule; an isolated idiom is never an error. */
+function spanishProseIssues(content: string): ProseLintIssue[] {
+  const pattern =
+    /(?<![\p{L}\p{M}])(?:de repente|en ese momento|sin poder evitarlo|un escalofrío recorrió)(?![\p{L}\p{M}])/giu;
+  const matches = [...content.matchAll(pattern)];
+  const counts = new Map<string, number>();
+  for (const match of matches) {
+    const key = match[0].toLocaleLowerCase("es");
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const repeated = [...counts].find(([, count]) => count >= 3);
+  if (!repeated || matches.length < 5) return [];
+  return [
+    {
+      code: "draft.ai_cliche_density",
+      severity: "major",
+      message: `Se repiten muletillas narrativas: ${repeated[0]} × ${repeated[1]}. Revisa si cada aparición aporta algo a la escena.`,
+      evidence:
+        matches.find(
+          (match) => match[0].toLocaleLowerCase("es") === repeated[0],
+        )?.[0] ?? null,
+    },
+  ];
 }

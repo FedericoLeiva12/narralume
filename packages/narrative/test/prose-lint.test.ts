@@ -14,6 +14,19 @@ function repeat(fragment: string, times: number): string {
 }
 
 describe("proseLintIssues", () => {
+  it("uses Spanish repetition checks without applying Chinese heuristics", () => {
+    expect(proseLintIssues("De repente, Lucía abrió la puerta.", "es")).toEqual(
+      [],
+    );
+    expect(proseLintIssues("缓缓微微轻轻淡淡".repeat(10), "es")).toEqual([]);
+    const issues = proseLintIssues(
+      "De repente, llegó. En ese momento, salió. De repente, volvió. En ese momento, cayó. De repente, calló.",
+      "es-AR",
+    );
+    expect(issues[0]?.code).toBe("draft.ai_cliche_density");
+    expect(issues[0]?.message).toContain("muletillas");
+  });
+
   it("reports nothing for clean prose", () => {
     expect(proseLintIssues(CLEAN)).toEqual([]);
   });

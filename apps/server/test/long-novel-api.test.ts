@@ -1,3 +1,5 @@
+import { createCanonEntity } from "@narralume/domain";
+import { SqliteCanonRepository } from "@narralume/persistence";
 import { NodeNarrativeDatabase } from "@narralume/persistence/node";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -120,5 +122,28 @@ describe("long novel intelligence API", () => {
       safeToProceed: true,
       fingerprint: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
+    new SqliteCanonRepository(database).insertEntity(
+      createCanonEntity({
+        id: "ana",
+        projectId,
+        type: "character",
+        name: "Ana",
+        now: "2026-11-26T00:00:00.000Z",
+      }),
+    );
+    const localizedPreview = await app.inject({
+      method: "POST",
+      url: `/api/projects/${projectId}/dry-run`,
+      payload: { change: "Mover a Ana" },
+    });
+    expect(localizedPreview.statusCode).toBe(200);
+    expect(localizedPreview.json().findings).toEqual([
+      expect.objectContaining({
+        label: "Ana",
+        code: "entity",
+        vars: { name: "Ana" },
+        impact: expect.any(String),
+      }),
+    ]);
   });
 });

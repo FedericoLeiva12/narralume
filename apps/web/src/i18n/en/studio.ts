@@ -1,6 +1,10 @@
 import type { studio as studioZh } from "../zh/studio";
 
 export const studio: typeof studioZh = {
+  ui: {
+    recycleBin: "RECYCLE BIN",
+    deskIndex: "DESK · 04",
+  },
   header: {
     title: "Writing Desk",
     modeSwitchAria: "Writing mode",
@@ -72,6 +76,7 @@ export const studio: typeof studioZh = {
     draftUnsynced: "Draft not synced",
     archive: "Move to recycle bin",
     versionSaved: "Version written",
+    wordStats: "{count} words · {selected} selected",
     stats: "{count} characters · {selected} selected",
     savingVersion: "Committing…",
     saveVersion: "Save new version",

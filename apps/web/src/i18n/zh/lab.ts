@@ -1,5 +1,11 @@
 /* 长篇推演：语义检索、剧情预测、故事记忆与变更影响预演。 */
 export const lab = {
+  ui: {
+    score: "score",
+    preview: "PREVIEW-01",
+    fingerprint: "fingerprint",
+    loomIndex: "LOOM · L2",
+  },
   title: "长篇推演",
   meta: "语义检索 · 剧情预测 · 影响预演 · 故事记忆",
   missing: {
@@ -60,6 +66,24 @@ export const lab = {
     empty: "还没有记忆进仓",
   },
   dryRun: {
+    impacts: {
+      entity: "将影响人物/设定“{name}”及其关联事实。",
+      fact: "需复核正典事实“{predicate}”是否仍成立。",
+      relationship: "需复核关联关系“{relation}”及双方动机。",
+      timelineDirect: "该时间线事件直接包含被改动实体，需要重验参与结果。",
+      timelineDownstream: "该事件位于“{title}”的下游因果链，需重新验证。",
+      foreshadow: "该改动触及尚未回收的伏笔，需要确认兑现窗口。",
+      foreshadowDependent: "该伏笔依赖“{title}”，上游变化会传递到其回收条件。",
+      outline: "该大纲节点被直接提及，需要复核目标、冲突与结果。",
+      outlineDescendant: "该节点是“{title}”的下游结构，需要随上游变更复核。",
+    },
+    kinds: {
+      entity: "人物/设定",
+      fact: "正典事实",
+      timeline: "时间线",
+      foreshadow: "伏笔",
+      outline: "大纲",
+    },
     title: "影响预演",
     intro: "在正式修改前，检查这项变更会影响哪些设定、章节和故事状态。",
     placeholder: "例如：把林昭改成从未真实存在的人。",

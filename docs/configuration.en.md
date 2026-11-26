@@ -2,6 +2,8 @@
 
 # Configuration
 
+The book language is independent of the interface language. Choose Chinese, English or Spanish on the bookshelf; see [Book languages](book-languages.en.md) for writing behavior and extension points.
+
 Configuration has two layers: provider channels, models, and role assignments in the product interface, which decide "how this project calls a model"; and server-side environment variables, which decide "how the Server, database, backups, and network run". Finish the interface configuration first, then add environment variables for your deployment mode — troubleshooting is much simpler in that order.
 
 ## Interface configuration: from channels to the default model

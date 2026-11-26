@@ -1,6 +1,13 @@
-import { randomUuid, sha256Hex } from "@narralume/domain";
+import { deliveryCopy } from "./book-copy.js";
+import {
+  randomUuid,
+  sha256Hex,
+  normalizeProjectLanguage,
+  countWords,
+} from "@narralume/domain";
 import {
   AUTOMATION_DEFAULTS,
+  ProjectLanguageSchema,
   PersonaCardProfileSchema,
   StoryLongLineSchema,
   CanonFactSchema,
@@ -72,7 +79,7 @@ const BundleSchema = z.object({
     title: z.string(),
     subtitle: z.string().nullable(),
     premise: z.string().nullable(),
-    language: z.string(),
+    language: ProjectLanguageSchema,
     phase: z.string(),
   }),
   intent: z.record(z.string(), z.unknown()).nullable(),
@@ -434,7 +441,15 @@ export class DeliveryService {
     const title = bundle?.project.title ?? titleFromFilename(input.filename);
     const candidates = bundle
       ? candidatesFromBundle(batchId, bundle, input.now)
-      : candidatesFromText(batchId, title, sourceText, input.now);
+      : candidatesFromText(
+          batchId,
+          title,
+          sourceText,
+          input.now,
+          input.targetProjectId
+            ? this.projects.get(input.targetProjectId)?.language
+            : undefined,
+        );
     return {
       batch: {
         id: batchId,
@@ -1038,7 +1053,8 @@ export class DeliveryService {
     return this.database.transaction(() => {
       const { projectId, counts } = this.restoreBundle(
         bundle,
-        title ?? `${bundle.project.title} · 备份恢复`,
+        title ??
+          `${bundle.project.title} · ${deliveryCopy(bundle.project.language).restored}`,
         now,
       );
       const expected = bundle.manifest.counts;
@@ -1066,7 +1082,8 @@ export class DeliveryService {
       () =>
         this.restoreBundle(
           bundle,
-          title ?? `${bundle.project.title} · 副本`,
+          title ??
+            `${bundle.project.title} · ${deliveryCopy(bundle.project.language).duplicate}`,
           now,
         ).projectId,
     );
@@ -1133,14 +1150,18 @@ export class DeliveryService {
     };
     const issues: QualityIssue[] = [];
     const add = (
+      code: string,
       category: QualityIssue["category"],
       severity: QualityIssue["severity"],
       message: string,
       suggestion: string,
       targetType: string | null = null,
       targetId: string | null = null,
+      vars: Record<string, string | number> = {},
     ) =>
       issues.push({
+        code,
+        vars,
         id: `quality:${issues.length + 1}`,
         category,
         severity,
@@ -1151,6 +1172,7 @@ export class DeliveryService {
       });
     if (!project.premise)
       add(
+        "premise",
         "structure",
         "warning",
         "作品尚无一句话命题",
@@ -1158,6 +1180,7 @@ export class DeliveryService {
       );
     if (!this.story.getAuthorIntent(projectId)?.promise)
       add(
+        "promise",
         "structure",
         "warning",
         "尚未定义对读者的核心承诺",
@@ -1165,6 +1188,7 @@ export class DeliveryService {
       );
     if (metrics.chapters === 0)
       add(
+        "chapters",
         "structure",
         "error",
         "大纲中没有章节节点",
@@ -1173,6 +1197,7 @@ export class DeliveryService {
     if (metrics.manuscriptCharacters === 0)
       add(
         "manuscript",
+        "manuscript",
         "error",
         "尚无可交付正文",
         "写作、导入或采纳至少一个场景",
@@ -1180,17 +1205,20 @@ export class DeliveryService {
     for (const document of documents) {
       if (!document.currentVersionId) {
         add(
+          "emptyDocument",
           "manuscript",
           "warning",
           `《${document.title}》仍是空稿`,
           "写入正文或归档该稿件",
           "document",
           document.id,
+          { title: document.title },
         );
       }
     }
     if (metrics.candidateFacts > 0)
       add(
+        "candidateFacts",
         "canon",
         "warning",
         `有 ${metrics.candidateFacts} 条候选正典尚未裁定`,
@@ -1198,6 +1226,7 @@ export class DeliveryService {
       );
     if (metrics.unresolvedForeshadows > 0)
       add(
+        "unresolvedForeshadows",
         "continuity",
         "info",
         `有 ${metrics.unresolvedForeshadows} 条伏笔仍在进行`,
@@ -1205,6 +1234,7 @@ export class DeliveryService {
       );
     if (openComments > 0)
       add(
+        "openComments",
         "workflow",
         "warning",
         `有 ${openComments} 条稿件评论尚未解决`,
@@ -1212,6 +1242,7 @@ export class DeliveryService {
       );
     if (!metrics.activeStyleProfiles)
       add(
+        "style",
         "manuscript",
         "info",
         "没有启用的风格档案",
@@ -1292,6 +1323,7 @@ export class DeliveryService {
   }
 
   private exportSections(projectId: string, options: ProjectExportOptions) {
+    const copy = deliveryCopy(this.projects.get(projectId)?.language);
     const outlineOrder = new Map(
       this.story.listOutline(projectId).map((node, index) => [node.id, index]),
     );
@@ -1333,7 +1365,7 @@ export class DeliveryService {
         versionId: version.id,
         title:
           options.versionMode === "history"
-            ? `${document.title} · 版本 ${index + 1}`
+            ? `${document.title} · ${copy.version} ${index + 1}`
             : document.title,
         content: version.content,
       }));
@@ -1349,7 +1381,7 @@ export class DeliveryService {
           (annotation) => annotation.version_id === section.versionId,
         );
         if (notes.length) {
-          section.content += `\n\n---\n\n批注\n\n${notes
+          section.content += `\n\n---\n\n${copy.annotations}\n\n${notes
             .map(
               (note, index) =>
                 `${index + 1}. 「${String(note.quote)}」— ${String(note.body)} [${String(note.status)}]`,
@@ -1368,7 +1400,7 @@ export class DeliveryService {
         sections.push({
           documentId: "run-audit",
           versionId: "run-audit",
-          title: "附录 · AI 运行记录",
+          title: copy.runAppendix,
           content: runs
             .map(
               (run) =>
@@ -2821,8 +2853,9 @@ function candidatesFromText(
   title: string,
   sourceText: string,
   now: string,
+  language = "zh-CN",
 ): ImportCandidate[] {
-  const sections = splitIntoSections(sourceText, title);
+  const sections = splitIntoSections(sourceText, title, language);
   const candidates: ImportCandidate[] = [
     candidate(batchId, "project", 0, title, { title, premise: null }, now),
     ...sections.map((section, index) =>
@@ -2847,8 +2880,8 @@ function candidatesFromText(
         batchId,
         "style",
         0,
-        "原文统计风格",
-        inferStylePayload(sourceText),
+        deliveryCopy(language).styleName,
+        inferStylePayload(sourceText, language),
         now,
       ),
     );
@@ -2907,20 +2940,32 @@ function candidate(
   };
 }
 
-function splitIntoSections(text: string, fallbackTitle: string) {
+export function splitIntoSections(
+  text: string,
+  fallbackTitle: string,
+  language = "zh-CN",
+) {
   const heading =
-    /^(?:#{1,3}\s+(.+)|\s*((?:第[零〇一二三四五六七八九十百千万两\d]+[章节卷部回]|Chapter\s+\d+)\s*[^\n]*))\s*$/gimu;
+    /^[\t ]*(?:#{1,3}[\t ]+(.+)|((?:第[零〇一二三四五六七八九十百千万两\d]+[章节卷部回]|(?:Chapter|Cap[ií]tulo)[\t ]+(?:\d+|[IVXLCDM]+)\b|(?:Pr[oó]logo|Ep[ií]logo|Introducci[oó]n)\b)[^\r\n]*))[\t ]*$/gimu;
   const matches = [...text.matchAll(heading)];
   if (!matches.length) return [{ title: fallbackTitle, content: text.trim() }];
   const sections: { title: string; content: string }[] = [];
   const prefix = text.slice(0, matches[0]!.index).trim();
-  if (prefix) sections.push({ title: "卷首", content: prefix });
+  if (prefix)
+    sections.push({
+      title: deliveryCopy(language).frontMatter,
+      content: prefix,
+    });
   for (let index = 0; index < matches.length; index += 1) {
     const match = matches[index]!;
     const next = matches[index + 1];
     const start = (match.index ?? 0) + match[0].length;
     const end = next?.index ?? text.length;
-    const title = (match[1] ?? match[2] ?? `章节 ${index + 1}`).trim();
+    const title = (
+      match[1] ??
+      match[2] ??
+      `${deliveryCopy(language).chapter} ${index + 1}`
+    ).trim();
     const content = text.slice(start, end).trim();
     if (content) sections.push({ title, content });
   }
@@ -2929,11 +2974,14 @@ function splitIntoSections(text: string, fallbackTitle: string) {
     : [{ title: fallbackTitle, content: text.trim() }];
 }
 
-function inferStylePayload(text: string): Record<string, unknown> {
-  const sentences = text.split(/[。！？!?]+/u).filter((item) => item.trim());
+export function inferStylePayload(
+  text: string,
+  language = "zh-CN",
+): Record<string, unknown> {
+  const sentences = text.split(/[。！？.!?]+/u).filter((item) => item.trim());
   const paragraphs = text.split(/\n\s*\n/u).filter((item) => item.trim());
   const dialogueCharacters = [...text].filter((char) =>
-    "“”「」『』".includes(char),
+    '“”「」『』«»"—'.includes(char),
   ).length;
   const averageSentence = Math.round(
     sentences.reduce((sum, item) => sum + [...item.trim()].length, 0) /
@@ -2943,6 +2991,33 @@ function inferStylePayload(text: string): Record<string, unknown> {
     paragraphs.reduce((sum, item) => sum + [...item.trim()].length, 0) /
       Math.max(1, paragraphs.length),
   );
+  const copy = deliveryCopy(language);
+  if (normalizeProjectLanguage(language) !== "zh-CN")
+    return {
+      name: copy.styleName,
+      description: copy.styleDescription,
+      rules: [
+        copy.sentenceRule.replace(
+          "{count}",
+          String(
+            Math.round(
+              countWords(text, language) / Math.max(1, sentences.length),
+            ),
+          ),
+        ),
+        copy.paragraphRule.replace(
+          "{count}",
+          String(
+            Math.round(
+              countWords(text, language) / Math.max(1, paragraphs.length),
+            ),
+          ),
+        ),
+      ],
+      negativeRules: copy.negativeRules,
+      examples: paragraphs.slice(0, 3).map((item) => item.trim().slice(0, 500)),
+      active: false,
+    };
   return {
     name: "原文统计风格",
     description: "由导入文本的可复验统计生成，采用前应由作者审阅。",
@@ -3141,9 +3216,10 @@ async function renderEpub(
     "META-INF/container.xml",
     `<?xml version="1.0" encoding="UTF-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`,
   );
+  const copy = deliveryCopy(project.language);
   const safeSections = sections.length
     ? sections
-    : [{ title: "空稿", content: "此作品尚无正文。" }];
+    : [{ title: copy.emptyTitle, content: copy.emptyContent }];
   const manifestItems: string[] = [];
   const spineItems: string[] = [];
   const navItems: string[] = [];
@@ -3162,7 +3238,7 @@ async function renderEpub(
   });
   zip.file(
     "OEBPS/nav.xhtml",
-    `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>目录</title></head><body><nav epub:type="toc"><h1>目录</h1><ol>${navItems.join("")}</ol></nav></body></html>`,
+    `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${escapeXml(project.language)}"><head><title>${copy.contents}</title></head><body><nav epub:type="toc"><h1>${copy.contents}</h1><ol>${navItems.join("")}</ol></nav></body></html>`,
   );
   zip.file(
     "OEBPS/styles.css",
@@ -3189,13 +3265,13 @@ async function renderDocx(
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`,
   );
   const paragraphs = [
-    docxParagraph(project.title, true),
+    docxParagraph(project.title, true, project.language),
     ...sections.flatMap((section) => [
-      docxParagraph(section.title, true),
+      docxParagraph(section.title, true, project.language),
       ...section.content
         .split(/\n\s*\n/u)
         .filter(Boolean)
-        .map((paragraph) => docxParagraph(paragraph, false)),
+        .map((paragraph) => docxParagraph(paragraph, false, project.language)),
     ]),
   ].join("");
   zip.file(
@@ -3210,7 +3286,7 @@ async function renderDocx(
   return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
 }
 
-function docxParagraph(value: string, heading: boolean) {
+function docxParagraph(value: string, heading: boolean, language: string) {
   const lines = value.split("\n");
   const runs = lines
     .map(
@@ -3218,7 +3294,7 @@ function docxParagraph(value: string, heading: boolean) {
         `${index ? "<w:br/>" : ""}<w:t xml:space="preserve">${escapeXml(line)}</w:t>`,
     )
     .join("");
-  return `<w:p>${heading ? '<w:pPr><w:keepNext/><w:spacing w:before="240" w:after="160"/></w:pPr>' : '<w:pPr><w:ind w:firstLineChars="200"/><w:spacing w:line="360" w:lineRule="auto"/></w:pPr>'}<w:r>${heading ? '<w:rPr><w:b/><w:sz w:val="32"/></w:rPr>' : ""}${runs}</w:r></w:p>`;
+  return `<w:p>${heading ? '<w:pPr><w:keepNext/><w:spacing w:before="240" w:after="160"/></w:pPr>' : '<w:pPr><w:ind w:firstLineChars="200"/><w:spacing w:line="360" w:lineRule="auto"/></w:pPr>'}<w:r><w:rPr><w:lang w:val="${escapeXml(language)}"/>${heading ? '<w:b/><w:sz w:val="32"/>' : ""}</w:rPr>${runs}</w:r></w:p>`;
 }
 
 function renderMarkdown(

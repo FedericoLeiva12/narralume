@@ -10,7 +10,7 @@ import {
 import { validateRecipeTemplateContent } from "@narralume/harness";
 import {
   PROMPT_TEMPLATE_DEFINITIONS,
-  serializeBilingualPromptText,
+  serializeLocalizedPromptText,
   validatePromptTemplateContent,
 } from "@narralume/harness";
 import {
@@ -31,8 +31,8 @@ export function seedHarnessTemplates(
     key: definition.key,
     name: definition.name,
     description: definition.description,
-    systemInvariants: serializeBilingualPromptText(definition.invariants),
-    defaultContent: serializeBilingualPromptText(definition.instructions),
+    systemInvariants: serializeLocalizedPromptText(definition.invariants),
+    defaultContent: serializeLocalizedPromptText(definition.instructions),
     updatedAt: now,
   }));
   new SqliteTemplateRepository(database).seed([

@@ -1,5 +1,9 @@
 /* 藏书室：书架、建书、封面取景、回收站与导入旧稿的全部文案。 */
 export const shelf = {
+  ui: {
+    stacks: "01 · Stacks",
+    coverCrop: "COVER CROP",
+  },
   title: "藏书室",
   ghost: "藏书 · STACKS",
   trialNote:

@@ -375,7 +375,7 @@ export class AssistantWorkerSuite {
               "回复中不要输出 JSON、代码围栏或内部实现细节。",
             ],
             en: [
-              "You are the collaborative assistant of a long-form novel project. Answer the author concisely and naturally in English, treating the provided work data as the single source of truth.",
+              "You are the collaborative assistant of a long-form novel project. Answer the author concisely and naturally in the project language, treating the provided work data as the single source of truth.",
               "Clearly separate facts that already exist, your suggestions, and operations not yet performed; never claim a task happened when it did not.",
               "Propose at most one tool call per reply, chosen only from allowedTools; tool names and arguments must match exactly - never invent tools, arguments, chapter IDs, document IDs, or task IDs.",
               "Chapter numbers always follow chapterNumber and displayLabel in the outline, starting from 1; id and parentId are opaque internal identifiers - never infer chapter numbers from them.",

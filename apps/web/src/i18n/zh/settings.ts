@@ -1,5 +1,19 @@
 /* 设置工作区文案：默认生成模型与岗位继承、Provider/模型管理、高级工具、运行驱动、系统备份档。 */
 export const settings = {
+  ui: {
+    prompts: "PROMPTS",
+    language: "LANGUAGE",
+    generation: "GENERATION",
+    channels: "CHANNELS",
+    channel: "CHANNEL",
+    model: "Model",
+    advanced: "ADVANCED",
+    driver: "DRIVER",
+    disaster: "DISASTER",
+    baseUrl: "Base URL",
+    anthropicVersion: "Anthropic Version",
+    settingsIndex: "SETTINGS · S1",
+  },
   uiLanguage: {
     label: "界面语言",
     hint: "切换界面显示语言；作品内容与模型提示词不受影响。",

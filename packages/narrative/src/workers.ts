@@ -1,3 +1,7 @@
+import {
+  countWritingUnits,
+  PROJECT_LANGUAGE_PROFILES,
+} from "@narralume/domain";
 import { selectReviewedCandidate } from "./revision-progress.js";
 import {
   outlineStructureFingerprint,
@@ -275,6 +279,9 @@ export class ChapterWorkerSuite {
     const chapterWritingReference = compass
       ? {
           targetCharacters: compass.target.wordsPerChapter,
+          lengthUnit:
+            PROJECT_LANGUAGE_PROFILES[promptLanguageOf(project.language)]
+              .lengthUnit,
           compassVersion: compass.version,
         }
       : null;
@@ -771,15 +778,7 @@ export class ChapterWorkerSuite {
           {
             role: "user",
             content: [
-              ...(writingReference
-                ? [
-                    "<chapter-writing-reference>",
-                    `本章完整正文的参考篇幅约为 ${writingReference.targetCharacters} 字。这只是节奏参考，不是硬性限制；情节完整和叙事自然优先。`,
-                    "请据此安排场景数量和展开程度，使 scenes[].targetCharacters 合计大致围绕参考篇幅；不要为凑字数添加无效内容。",
-                    "若本章导演注或作者提示包含更具体的篇幅要求，以更具体要求为准。",
-                    "</chapter-writing-reference>",
-                  ]
-                : []),
+              ...chapterLengthInstructions(writingReference),
               "以下是已编译且带权威边界的上下文：",
               purposeContextText(context, "scene-plan"),
             ].join("\n\n"),
@@ -833,19 +832,10 @@ export class ChapterWorkerSuite {
           {
             role: "user",
             content: [
-              ...(writingReference
-                ? [
-                    "<chapter-writing-reference>",
-                    `本章完整正文的参考篇幅约为 ${writingReference.targetCharacters} 字。这只是节奏参考，不是硬性限制；情节完整和叙事自然优先，不要机械凑字数。`,
-                    "若本章导演注或作者提示包含更具体的篇幅要求，以更具体要求为准。",
-                    ...(continuationPrefix
-                      ? [
-                          `现有开头已有 ${[...continuationPrefix].length} 字；参考篇幅指完整章节总量，不是要求再新增 ${writingReference.targetCharacters} 字。`,
-                        ]
-                      : []),
-                    "</chapter-writing-reference>",
-                  ]
-                : []),
+              ...chapterLengthInstructions(
+                writingReference,
+                continuationPrefix ?? undefined,
+              ),
               "<compiled-context>",
               purposeContextText(context, "chapter-draft"),
               "</compiled-context>",
@@ -919,6 +909,8 @@ export class ChapterWorkerSuite {
       message: string;
       evidence: string | null;
     }[] = [];
+    const isSpanish =
+      promptLanguageOf(this.projectLanguage(snapshot.run.projectId)) === "es";
     const minCharacters = policyNumber(
       snapshot.run.policy,
       "minChapterCharacters",
@@ -928,19 +920,25 @@ export class ChapterWorkerSuite {
       issues.push({
         code: "draft.too_short",
         severity: "major",
-        message: `正文少于 ${minCharacters} 个字符`,
+        message: isSpanish
+          ? `El texto tiene menos de ${minCharacters} caracteres.`
+          : `正文少于 ${minCharacters} 个字符`,
         evidence: null,
       });
     }
+    // Keep TODO markers explicit and case-sensitive: "todo" is Spanish prose.
+    // Leave Spanish model self-references to semantic review.
     const placeholder =
-      /(\{\{[^}]+\}\}|\[待(?:补|写|定)[^\]]*\]|\bTODO\b|作为(?:一个)?AI)/i.exec(
+      /(\{\{[^}]+\}\}|\[待(?:补|写|定)[^\]]*\]|作为(?:一个)?AI)/i.exec(
         content,
-      );
+      ) ?? /\[TODO\]|(?<![\p{L}\p{N}_])TODO:/u.exec(content);
     if (placeholder) {
       issues.push({
         code: "draft.placeholder",
         severity: "critical",
-        message: "正文含有模板占位或模型自述",
+        message: isSpanish
+          ? "El texto contiene un marcador pendiente o una autorreferencia del modelo."
+          : "正文含有模板占位或模型自述",
         evidence: placeholder[0],
       });
     }
@@ -951,7 +949,9 @@ export class ChapterWorkerSuite {
         issues.push({
           code: "draft.duplicate_paragraph",
           severity: "major",
-          message: "正文含有完全重复的长段落",
+          message: isSpanish
+            ? "El texto contiene un párrafo largo duplicado."
+            : "正文含有完全重复的长段落",
           evidence: paragraph.slice(0, 160),
         });
         break;
@@ -969,7 +969,9 @@ export class ChapterWorkerSuite {
       issues.push({
         code: "draft.banned_term",
         severity: "critical",
-        message: `正文包含禁用词：${term}`,
+        message: isSpanish
+          ? `El texto contiene un término prohibido: ${term}`
+          : `正文包含禁用词：${term}`,
         evidence: content.slice(index, index + Math.max(term.length, 40)),
       });
     }
@@ -981,7 +983,9 @@ export class ChapterWorkerSuite {
       issues.push({
         code: "draft.format_leak",
         severity: "critical",
-        message: "正文包含 Markdown 标题、代码围栏或模型角色标签",
+        message: isSpanish
+          ? "El texto contiene títulos Markdown, cercos de código o etiquetas de rol del modelo."
+          : "正文包含 Markdown 标题、代码围栏或模型角色标签",
         evidence: formatLeak[0].trim(),
       });
     }
@@ -992,7 +996,9 @@ export class ChapterWorkerSuite {
       issues.push({
         code: "draft.section_break_abuse",
         severity: "major",
-        message: "正文使用了过多场景分隔符",
+        message: isSpanish
+          ? "El texto contiene demasiados separadores de escena."
+          : "正文使用了过多场景分隔符",
         evidence: sectionBreaks?.[0]?.trim() ?? null,
       });
     }
@@ -1001,11 +1007,18 @@ export class ChapterWorkerSuite {
       issues.push({
         code: "draft.repeated_phrase_density",
         severity: "major",
-        message: "正文存在高频重复短语",
+        message: isSpanish
+          ? "El texto repite una frase con demasiada frecuencia."
+          : "正文存在高频重复短语",
         evidence: repeatedPhrase,
       });
     }
-    issues.push(...proseLintIssues(content));
+    issues.push(
+      ...proseLintIssues(
+        content,
+        this.projectLanguage(snapshot.run.projectId) ?? "zh-CN",
+      ),
+    );
     return {
       artifactKind: "deterministic-review",
       output: {
@@ -2636,9 +2649,11 @@ function stringOrNull(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
-function chapterWritingReference(
-  artifact: Readonly<Record<string, unknown>>,
-): { targetCharacters: number; compassVersion: number } | null {
+function chapterWritingReference(artifact: Readonly<Record<string, unknown>>): {
+  targetCharacters: number;
+  compassVersion: number;
+  lengthUnit: "words" | "characters";
+} | null {
   const reference = artifact.chapterWritingReference;
   if (!isRecord(reference)) return null;
   const targetCharacters = reference.targetCharacters;
@@ -2649,7 +2664,11 @@ function chapterWritingReference(
     typeof compassVersion === "number" &&
     Number.isInteger(compassVersion) &&
     compassVersion > 0
-    ? { targetCharacters, compassVersion }
+    ? {
+        targetCharacters,
+        compassVersion,
+        lengthUnit: reference.lengthUnit === "words" ? "words" : "characters",
+      }
     : null;
 }
 
@@ -2677,4 +2696,40 @@ function permanent(code: string, message: string) {
 
 function retryable(code: string, message: string) {
   return { code, message, retryable: true };
+}
+
+/** targetCharacters is a legacy field name; its unit is explicit for new runs. */
+function chapterLengthInstructions(
+  reference: {
+    targetCharacters: number;
+    lengthUnit: "words" | "characters";
+  } | null,
+  prefix?: string,
+): string[] {
+  if (!reference) return [];
+  const size = reference.targetCharacters;
+  if (reference.lengthUnit === "words")
+    return [
+      "<chapter-writing-reference>",
+      `Reference length for the COMPLETE chapter: about ${size} words, not characters. Plot completeness and natural pacing take priority over padding.`,
+      "The legacy scene field scenes[].targetCharacters expresses WORDS for this book; distribute the total around the reference length. More specific author instructions take priority.",
+      ...(prefix
+        ? [
+            `The existing beginning contains ${countWritingUnits(prefix, "en")} words; generate only the remainder. Do not repeat or rewrite the existing beginning.`,
+          ]
+        : []),
+      "</chapter-writing-reference>",
+    ];
+  return [
+    "<chapter-writing-reference>",
+    `本章完整正文的参考篇幅约为 ${size} 字。这只是节奏参考，不是硬性限制；情节完整和叙事自然优先。`,
+    "请据此安排场景数量和展开程度，使 scenes[].targetCharacters 合计大致围绕参考篇幅；不要为凑字数添加无效内容。",
+    "若本章导演注或作者提示包含更具体的篇幅要求，以更具体要求为准。",
+    ...(prefix
+      ? [
+          `现有开头已有 ${[...prefix].length} 字；参考篇幅指完整章节总量，不是要求再新增 ${size} 字。`,
+        ]
+      : []),
+    "</chapter-writing-reference>",
+  ];
 }

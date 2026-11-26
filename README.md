@@ -16,7 +16,9 @@ The hard part of a novel is rarely generating the next paragraph. It is keeping 
 
 NarraLume keeps that work in one writing environment. You can maintain structured story material, write by hand, save versions, annotate and review a chapter, or delegate a selection, one chapter, or a continuous run to an AI model. Generated prose, revisions, and story changes remain candidates until the author accepts them.
 
-It is a complete manual writing tool first and an AI-assisted tool second. Creating books, importing manuscripts, organizing the story, writing, exporting, and backing up do not require a model. The interface supports both Chinese and English; you can switch it at any time under Settings → Interface language.
+It is a complete manual writing tool first and an AI-assisted tool second. Creating books, importing manuscripts, organizing the story, writing, exporting, and backing up do not require a model. The interface supports Chinese, English, and Spanish; you can switch it at any time under Settings → Interface language.
+
+Books can be written in Chinese, English or Spanish independently of the interface language. Select the book language when creating or editing it on the bookshelf. See [Book languages](docs/book-languages.en.md).
 
 ## How it approaches long-form writing
 

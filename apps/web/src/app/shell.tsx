@@ -21,7 +21,7 @@ import {
 
 import { IconButton } from "../components/icon-button";
 import { Seal } from "../components/seal";
-import { getLocale, translate, useI18n, type MessageKey } from "../i18n";
+import { getLocale, translate, useI18n, LOCALES, LOCALE_LABELS, type MessageKey } from "../i18n";
 import { getHealth } from "../lib/api";
 import { CommandPalette } from "./command-palette";
 import {
@@ -176,11 +176,11 @@ export function RepositoryLink() {
 
 function LanguageToggle() {
   const { locale, setLocale, t } = useI18n();
-  const next = locale === "zh-CN" ? "en" : "zh-CN";
+  const next = LOCALES[(LOCALES.indexOf(locale) + 1) % LOCALES.length]!;
   return (
     <IconButton
       icon={Languages}
-      label={t("shell.language.switch")}
+      label={`${t("shell.language.switch")} (${LOCALE_LABELS[next]})`}
       onClick={() => setLocale(next)}
     />
   );

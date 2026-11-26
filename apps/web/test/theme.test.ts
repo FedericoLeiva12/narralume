@@ -73,7 +73,8 @@ describe("system theme", () => {
       theme: "light",
     });
     expect(document.documentElement.dataset.theme).toBe("light");
-    expect(window.localStorage.length).toBe(0);
+    expect(window.localStorage.getItem("narralume:theme-preference")).toBeNull();
+    expect(window.localStorage.getItem("narralume:ui-locale")).toBe("zh-CN");
 
     stop();
   });

@@ -493,7 +493,10 @@ function lexicalTerms(query: string): string[] {
   const words = normalized.split(/[\s\p{P}\p{S}]+/u).filter(Boolean);
   const terms = new Set<string>();
   for (const word of words) {
-    if ([...word].length <= 4) {
+    if (
+      /^[\p{Script=Latin}\p{M}\p{N}_]+$/u.test(word) ||
+      [...word].length <= 4
+    ) {
       terms.add(word);
       continue;
     }

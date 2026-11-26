@@ -398,7 +398,7 @@ export function ProjectAssistant({
         >
         <header className="assistant-panel__head">
           <div className="assistant-panel__identity">
-            <p className="assistant-panel__eyebrow mono">PROJECT ASSISTANT</p>
+            <p className="assistant-panel__eyebrow mono">{t("assistant.ui.projectAssistant")}</p>
             {renamingConversation ? (
               <form className="assistant-conv__rename" onSubmit={(event) => { event.preventDefault(); submitRename(); }}>
                 <input
@@ -1034,7 +1034,7 @@ function AssistantWelcome({ onPrompt }: { onPrompt: (text: string) => void }) {
       <div className="assistant-welcome__seal" aria-hidden="true">
         <Sparkles size={19} strokeWidth={1.35} />
       </div>
-      <p className="assistant-welcome__eyebrow mono">CONTEXT IN HAND</p>
+      <p className="assistant-welcome__eyebrow mono">{t("assistant.ui.contextInHand")}</p>
       <h3>{t("assistant.welcome.title")}</h3>
       <p>
         {t("assistant.welcome.body")}

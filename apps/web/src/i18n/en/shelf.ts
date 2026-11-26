@@ -1,6 +1,10 @@
 import type { shelf as shelfZh } from "../zh/shelf";
 
 export const shelf: typeof shelfZh = {
+  ui: {
+    stacks: "01 · Stacks",
+    coverCrop: "COVER CROP",
+  },
   title: "The Stacks",
   ghost: "STACKS",
   trialNote:

@@ -1,3 +1,4 @@
+import { PROJECT_LANGUAGE_PROFILES } from "@narralume/contracts";
 import "../styles/overview.css";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -112,9 +113,9 @@ function OverviewBoard({ overview }: { overview: ProjectOverview }) {
         <h1 className="overview__masthead-title">{overview.project.title}</h1>
         <p className="overview__masthead-premise">{overview.project.premise ?? t("overview.masthead.emptyPremise")}</p>
         <div className="overview__masthead-row mono">
-          <span className="overview__masthead-index">OVERLOOK · 02</span>
+          <span className="overview__masthead-index">{t("overview.ui.overlook")}</span>
           <span className="overview__masthead-phase">{projectPhaseLabel(overview.project.phase)}</span>
-          <span className="overview__masthead-progress">{t("overview.masthead.progress", { committed: progress.committedChapters, total: progress.totalChapters, words: progress.wordCount })}</span>
+          <span className="overview__masthead-progress">{t(PROJECT_LANGUAGE_PROFILES[overview.project.language].lengthUnit === "words" ? "overview.masthead.progressWords" : "overview.masthead.progress", { committed: progress.committedChapters, total: progress.totalChapters, words: progress.wordCount })}</span>
           <span className="overview__masthead-writingat">
             {progress.lastWritingAt ? t("overview.masthead.lastWriting", { time: formatRelativeDate(progress.lastWritingAt) }) : t("overview.masthead.neverWriting")}
           </span>

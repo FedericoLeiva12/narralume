@@ -130,6 +130,132 @@ beforeEach(() => {
 afterEach(() => database.close());
 
 describe("ChapterWorkerSuite", () => {
+  it.each([
+    [
+      "es",
+      "—Como una IA, no necesito dormir —dijo el robot antes de cerrar la puerta.",
+    ],
+    [
+      "en",
+      "—Como una IA, no necesito dormir —dijo el robot antes de cerrar la puerta.",
+    ],
+    ["es", "Ella lo sabía todo. Cerró la puerta y guardó silencio."],
+    ["en", "Ella lo sabía todo. Cerró la puerta y guardó silencio."],
+    [
+      "es",
+      "Como una IA, no puedo escribir cartas de amor; aun así, aquella noche lo intenté.",
+    ],
+    ["es", "Como una IA, no puedo escribir el capítulo solicitado."],
+  ])(
+    "routes prose and possible model refusals through semantic review in %s: %s",
+    async (language, manuscript) => {
+      database.raw
+        .prepare("UPDATE projects SET language = ? WHERE id = ?")
+        .run(language, "p1");
+      const model = scriptedModel(manuscript);
+      const recipe = buildChapterRecipe("ai-dialogue", 1);
+      runs.create({
+        id: "ai-dialogue",
+        projectId: "p1",
+        recipe: recipe.name,
+        recipeVersion: recipe.version,
+        mode: "autopilot",
+        targetOutlineNodeId: chapterId,
+        policy: { minChapterCharacters: 20 },
+        steps: recipe.steps,
+        now,
+      });
+      const supervisor = new HarnessSupervisor(
+        runs,
+        new ChapterWorkerSuite(database, model, () => new Date(now)).registry(),
+        { now: () => new Date(now) },
+      );
+      for (let i = 0; i < 8; i++) {
+        const snapshot = runs.getSnapshot("ai-dialogue");
+        if (
+          snapshot.steps.some(
+            (step) =>
+              step.kind === "semantic.review" && step.status === "succeeded",
+          )
+        )
+          break;
+        await supervisor.processNext("dialogue-test");
+      }
+      const gate = runs
+        .getSnapshot("ai-dialogue")
+        .steps.find((step) => step.kind === "deterministic.check")!;
+      expect(gate.outputArtifact).toMatchObject({
+        verdict: "pass",
+        issues: [],
+      });
+      expect(model.structured).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        "semantic-review",
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+      );
+      expect(model.text).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    ["Como una IA, no puedo escribir el capítulo solicitado.", false],
+    ["Como modelo de lenguaje, no puedo generar esta historia.", false],
+    ["—Como una IA, no puedo escribir cartas —dijo el robot.", false],
+    [
+      "La pantalla decía: «Como una IA, no puedo generar esta historia».",
+      false,
+    ],
+    ["Ella lo sabía todo: no volvería a casa.", false],
+    ["TODO estaba en silencio.", false],
+    ["MÉTODO: seguir las huellas hasta la puerta.", false],
+    ["La puerta quedó abierta. TODO: terminar la escena", true],
+    ["La puerta quedó abierta. [TODO]", true],
+    ["La puerta quedó abierta. {{escena}}", true],
+    ["La puerta quedó abierta. [待补]", true],
+  ])(
+    "recognizes explicit placeholders without interpreting narrative prose: %s",
+    async (content, rejected) => {
+      const recipe = buildChapterRecipe("refusal", 1);
+      runs.create({
+        id: "refusal",
+        projectId: "p1",
+        recipe: recipe.name,
+        recipeVersion: recipe.version,
+        mode: "autopilot",
+        targetOutlineNodeId: chapterId,
+        policy: { minChapterCharacters: 1 },
+        steps: recipe.steps,
+        now,
+      });
+      const snapshot = runs.getSnapshot("refusal");
+      const draft = snapshot.steps.find(
+        (step) => step.kind === "draft.generate",
+      )!;
+      draft.status = "succeeded";
+      draft.outputArtifact = { content };
+      const gate = snapshot.steps.find(
+        (step) => step.kind === "deterministic.check",
+      )!;
+      const registry = new ChapterWorkerSuite(
+        database,
+        scriptedModel(content),
+      ).registry();
+      const result = await registry["deterministic.check"]!.execute(
+        snapshot,
+        gate,
+        new AbortController().signal,
+      );
+      const issues = result.output.issues as { code: string }[];
+      expect(issues.some((issue) => issue.code === "draft.placeholder")).toBe(
+        rejected,
+      );
+    },
+  );
+
   it("persists attributed accounts, suspicions and unresolved questions with the committed source version", async () => {
     const manuscript =
       "林昼踏进灯塔。\n\n父亲说：“我一年前没能救起河坝边的孩子。”\n\n林昼怀疑护士拿过刀片，但归家的碎片还没有解释。";
@@ -630,87 +756,111 @@ describe("ChapterWorkerSuite", () => {
     );
   });
 
-  it("uses one compass length reference for scene planning and draft continuation only", async () => {
-    const automation = new SqliteAutomationRepository(database);
-    automation.upsertCompass({
-      projectId: "p1",
-      corePromise: "记忆的代价必须落到人物选择上。",
-      endingDirection: null,
-      longLines: [],
-      themeQuestions: ["谁有权决定哪些记忆值得保留？"],
-      target: { chapters: 12, wordsPerChapter: 3_200, volumes: 1 },
-      constraints: [],
-      version: 1,
-      updatedAt: now,
-    });
-    const continuationPrefix = "已有开头。";
-    const manuscript =
-      "林昼推开灯塔的门，潮气贴着石阶上涌。\n\n第三声钟响后，父亲忘记了空椅子的主人。";
-    const model = scriptedModel(manuscript, { nearEvidence: true });
-    const suite = new ChapterWorkerSuite(database, model, () => new Date(now));
-    const recipe = buildChapterRecipe("run-length-reference", 0);
-    runs.create({
-      id: "run-length-reference",
-      projectId: "p1",
-      recipe: recipe.name,
-      recipeVersion: recipe.version,
-      mode: "autopilot",
-      targetOutlineNodeId: chapterId,
-      policy: {
-        continuationPrefix,
-        minChapterCharacters: 20,
-        contextWindow: 8_000,
-      },
-      steps: recipe.steps,
-      now,
-    });
-    const supervisor = new HarnessSupervisor(runs, suite.registry(), {
-      now: () => new Date(now),
-    });
+  it.each(["zh-CN", "es"] as const)(
+    "uses one compass length reference for planning and continuation (%s)",
+    async (language) => {
+      const projects = new SqliteProjectRepository(database);
+      projects.update({ ...projects.get("p1")!, language });
+      const automation = new SqliteAutomationRepository(database);
+      automation.upsertCompass({
+        projectId: "p1",
+        corePromise: "记忆的代价必须落到人物选择上。",
+        endingDirection: null,
+        longLines: [],
+        themeQuestions: ["谁有权决定哪些记忆值得保留？"],
+        target: { chapters: 12, wordsPerChapter: 3_200, volumes: 1 },
+        constraints: [],
+        version: 1,
+        updatedAt: now,
+      });
+      const continuationPrefix =
+        language === "es" ? "Lucía entró al faro. " : "已有开头。";
+      const manuscript =
+        language === "es"
+          ? "Lucía abrió la puerta del faro. El mar golpeaba los escalones.\n\nTras la tercera campanada, su padre olvidó quién había ocupado la silla."
+          : "林昼推开灯塔的门，潮气贴着石阶上涌。\n\n第三声钟响后，父亲忘记了空椅子的主人。";
+      const model = scriptedModel(manuscript, { nearEvidence: true });
+      const suite = new ChapterWorkerSuite(
+        database,
+        model,
+        () => new Date(now),
+      );
+      const recipe = buildChapterRecipe("run-length-reference", 0);
+      runs.create({
+        id: "run-length-reference",
+        projectId: "p1",
+        recipe: recipe.name,
+        recipeVersion: recipe.version,
+        mode: "autopilot",
+        targetOutlineNodeId: chapterId,
+        policy: {
+          continuationPrefix,
+          minChapterCharacters: 20,
+          contextWindow: 8_000,
+        },
+        steps: recipe.steps,
+        now,
+      });
+      const supervisor = new HarnessSupervisor(runs, suite.registry(), {
+        now: () => new Date(now),
+      });
 
-    expect(await supervisor.processNext("worker-length-reference")).toBe(true);
-    const compiled = runs
-      .getSnapshot("run-length-reference")
-      .steps.find((step) => step.kind === "context.compile")?.outputArtifact;
-    expect(compiled?.chapterWritingReference).toEqual({
-      targetCharacters: 3_200,
-      compassVersion: 1,
-    });
+      expect(await supervisor.processNext("worker-length-reference")).toBe(
+        true,
+      );
+      const compiled = runs
+        .getSnapshot("run-length-reference")
+        .steps.find((step) => step.kind === "context.compile")?.outputArtifact;
+      expect(compiled?.chapterWritingReference).toEqual({
+        targetCharacters: 3_200,
+        lengthUnit: language === "es" ? "words" : "characters",
+        compassVersion: 1,
+      });
 
-    automation.upsertCompass({
-      ...automation.requireCompass("p1"),
-      target: { chapters: 12, wordsPerChapter: 5_200, volumes: 1 },
-      updatedAt: "2026-08-10T00:01:00.000Z",
-    });
-    for (let index = 0; index < 30; index += 1) {
-      if (!(await supervisor.processNext("worker-length-reference"))) break;
-    }
+      automation.upsertCompass({
+        ...automation.requireCompass("p1"),
+        target: { chapters: 12, wordsPerChapter: 5_200, volumes: 1 },
+        updatedAt: "2026-08-10T00:01:00.000Z",
+      });
+      for (let index = 0; index < 30; index += 1) {
+        if (!(await supervisor.processNext("worker-length-reference"))) break;
+      }
 
-    const sceneRequest = model.structured.mock.calls.find(
-      ([, , purpose]) => purpose === "scene-plan",
-    )?.[3];
-    const draftRequest = model.text.mock.calls.find(
-      ([, , purpose]) => purpose === "chapter-draft",
-    )?.[3];
-    const reviewRequest = model.structured.mock.calls.find(
-      ([, , purpose]) => purpose === "semantic-review",
-    )?.[3];
-    const scenePrompt = sceneRequest?.messages[0]?.content ?? "";
-    const draftPrompt = draftRequest?.messages[0]?.content ?? "";
-    const reviewPrompt = reviewRequest?.messages[0]?.content ?? "";
+      const sceneRequest = model.structured.mock.calls.find(
+        ([, , purpose]) => purpose === "scene-plan",
+      )?.[3];
+      const draftRequest = model.text.mock.calls.find(
+        ([, , purpose]) => purpose === "chapter-draft",
+      )?.[3];
+      const reviewRequest = model.structured.mock.calls.find(
+        ([, , purpose]) => purpose === "semantic-review",
+      )?.[3];
+      const scenePrompt = sceneRequest?.messages[0]?.content ?? "";
+      const draftPrompt = draftRequest?.messages[0]?.content ?? "";
+      const reviewPrompt = reviewRequest?.messages[0]?.content ?? "";
 
-    expect(scenePrompt).toContain("参考篇幅约为 3200 字");
-    expect(scenePrompt).toContain("scenes[].targetCharacters 合计大致围绕");
-    expect(draftPrompt).toContain("参考篇幅约为 3200 字");
-    expect(draftPrompt).toContain(
-      `现有开头已有 ${[...continuationPrefix].length} 字`,
-    );
-    expect(draftPrompt).toContain("不是要求再新增 3200 字");
-    expect(scenePrompt).not.toContain("5200");
-    expect(draftPrompt).not.toContain("5200");
-    expect(reviewPrompt).not.toContain("chapter-writing-reference");
-    expect(reviewPrompt).not.toContain("3200");
-  });
+      if (language === "es") {
+        expect(scenePrompt).toContain("3200 words, not characters");
+        expect(draftPrompt).toContain("3200 words, not characters");
+        expect(draftPrompt).toContain("existing beginning contains 4 words");
+        for (const request of [sceneRequest, draftRequest, reviewRequest])
+          expect(request?.instructions).toContain("Idioma de salida: español");
+        expect(runs.getRun("run-length-reference")?.status).toBe("completed");
+      } else {
+        expect(scenePrompt).toContain("参考篇幅约为 3200 字");
+        expect(scenePrompt).toContain("scenes[].targetCharacters 合计大致围绕");
+        expect(draftPrompt).toContain("参考篇幅约为 3200 字");
+        expect(draftPrompt).toContain(
+          `现有开头已有 ${[...continuationPrefix].length} 字`,
+        );
+        expect(draftPrompt).toContain("不是要求再新增 3200 字");
+      }
+      expect(scenePrompt).not.toContain("5200");
+      expect(draftPrompt).not.toContain("5200");
+      expect(reviewPrompt).not.toContain("chapter-writing-reference");
+      expect(reviewPrompt).not.toContain("3200");
+    },
+  );
 
   it("结算输出把上下文标注前缀抄进 ID 时自动规范化并照常落盘", async () => {
     const manuscript =

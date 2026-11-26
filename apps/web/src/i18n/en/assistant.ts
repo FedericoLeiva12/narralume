@@ -1,6 +1,10 @@
 import type { assistant as assistantZh } from "../zh/assistant";
 
 export const assistant: typeof assistantZh = {
+  ui: {
+    projectAssistant: "PROJECT ASSISTANT",
+    contextInHand: "CONTEXT IN HAND",
+  },
   trigger: {
     open: "Open Project Co-work",
     title: "Project Co-work (⌘J)",

@@ -1,6 +1,9 @@
 import type { overview as overviewZh } from "../zh/overview";
 
 export const overview: typeof overviewZh = {
+  ui: {
+    overlook: "OVERLOOK · 02",
+  },
   requiredState: {
     seal: "览",
     title: "Project overview",
@@ -10,6 +13,7 @@ export const overview: typeof overviewZh = {
   loadError: "Overview is temporarily unavailable",
   masthead: {
     emptyPremise: "The opening page is still unwritten.",
+    progressWords: "{committed} committed · {total} chapters · {words} words",
     progress: "{committed} committed · {total} chapters · {words} characters",
     lastWriting: "Last writing {time}",
     neverWriting: "No writing yet",

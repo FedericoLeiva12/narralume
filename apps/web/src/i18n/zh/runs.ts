@@ -1,5 +1,10 @@
 /* 运行中心：卷期目录、运行详情、正文流恢复与修订请求。 */
 export const runs = {
+  ui: {
+    issue: "ISSUE NO.",
+    run: "RUN",
+    ledgerIndex: "LEDGER · L1",
+  },
   title: "运行中心",
   volumeMeta: "{runs} 次运行 / {issues} 期",
   issueArchiveLabel: "期号档案",

@@ -134,7 +134,7 @@ export function LabWorkspace() {
 
   return (
     <div className="lab">
-      <PageBand index="LOOM · L2" title={t("lab.title")} meta={<span>{t("lab.meta")}</span>} />
+      <PageBand index={t("lab.ui.loomIndex")} title={t("lab.title")} meta={<span>{t("lab.meta")}</span>} />
 
       <div className="lab__layout">
         <div className="lab__column">
@@ -348,7 +348,7 @@ function SearchChamber({
                 </span>
                 <span className="lab__hit-title">{hit.title}</span>
                 <span className="lab__hit-score mono">
-                  score {Math.round(hit.score * 100)}%
+                  {t("lab.ui.score")} {Math.round(hit.score * 100)}%
                 </span>
               </div>
               <p className="lab__hit-content">{hit.content.slice(0, 120)}…</p>
@@ -503,6 +503,26 @@ function Predictions({
 
 /* ---- 影响预演 ------------------------------------------------------------- */
 
+const dryRunImpactKeys: Record<string, MessageKey> = {
+  entity: "lab.dryRun.impacts.entity",
+  fact: "lab.dryRun.impacts.fact",
+  relationship: "lab.dryRun.impacts.relationship",
+  "timeline-direct": "lab.dryRun.impacts.timelineDirect",
+  "timeline-downstream": "lab.dryRun.impacts.timelineDownstream",
+  foreshadow: "lab.dryRun.impacts.foreshadow",
+  "foreshadow-dependent": "lab.dryRun.impacts.foreshadowDependent",
+  outline: "lab.dryRun.impacts.outline",
+  "outline-descendant": "lab.dryRun.impacts.outlineDescendant",
+};
+
+const dryRunKindKeys: Record<DryRunResult["findings"][number]["kind"], MessageKey> = {
+  entity: "lab.dryRun.kinds.entity",
+  fact: "lab.dryRun.kinds.fact",
+  timeline: "lab.dryRun.kinds.timeline",
+  foreshadow: "lab.dryRun.kinds.foreshadow",
+  outline: "lab.dryRun.kinds.outline",
+};
+
 function DryRun({
   input,
   setInput,
@@ -525,7 +545,7 @@ function DryRun({
     <div className="lab__panel">
       <header className="lab__panel-head">
         <p className="lab__panel-title">{t("lab.dryRun.title")}</p>
-        <span className="lab__panel-count mono">PREVIEW-01</span>
+        <span className="lab__panel-count mono">{t("lab.ui.preview")}</span>
       </header>
       <div className="lab__panel-body">
         <p className="lab__note">
@@ -560,20 +580,26 @@ function DryRun({
                   ? t("lab.dryRun.safe")
                   : t("lab.dryRun.unsafe")}
               </span>
-              {result.findings.map((finding) => (
-                <div
-                  key={finding.sourceId}
-                  className="lab__finding"
-                  data-severity={finding.severity}
-                >
-                  <strong>{finding.label}</strong>
-                  <p className="lab__finding-detail">
-                    {finding.kind} · {finding.impact}
-                  </p>
-                </div>
-              ))}
+              {result.findings.map((finding) => {
+                const impactKey = finding.code
+                  ? dryRunImpactKeys[finding.code]
+                  : undefined;
+                return (
+                  <div
+                    key={finding.sourceId}
+                    className="lab__finding"
+                    data-severity={finding.severity}
+                  >
+                    <strong>{finding.label}</strong>
+                    <p className="lab__finding-detail">
+                      {t(dryRunKindKeys[finding.kind])} ·{" "}
+                      {impactKey ? t(impactKey, finding.vars) : finding.impact}
+                    </p>
+                  </div>
+                );
+              })}
               <span className="lab__dryrun-fingerprint mono">
-                fingerprint {result.fingerprint.slice(0, 12)}
+                {t("lab.ui.fingerprint")} {result.fingerprint.slice(0, 12)}
               </span>
             </div>
           ) : (

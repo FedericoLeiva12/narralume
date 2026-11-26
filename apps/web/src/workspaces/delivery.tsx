@@ -94,6 +94,19 @@ const ISSUE_SEVERITY_KEY: Record<
   error: "delivery.issueSeverity.error",
 };
 
+const QUALITY_ISSUE_CODES = new Set(["premise", "promise", "chapters", "manuscript", "emptyDocument", "candidateFacts", "unresolvedForeshadows", "openComments", "style"]);
+const QUALITY_GATE_IDS = new Set(["author-promise", "chapter-plan", "chapter-commitment", "manuscript-present", "no-blocking-errors"]);
+
+function qualityIssueText(issue: ProjectQualityReport["issues"][number], field: "message" | "suggestion", metrics: Record<string, number>): string {
+  if (!issue.code || !QUALITY_ISSUE_CODES.has(issue.code)) return issue[field];
+  return translate(getLocale(), `delivery.quality.issues.${issue.code}.${field}` as MessageKey, { ...metrics, ...issue.vars });
+}
+
+function qualityGateText(gate: ProjectQualityReport["gates"][number], field: "label" | "message", metrics: Record<string, number>): string {
+  if (!QUALITY_GATE_IDS.has(gate.id)) return gate[field];
+  return translate(getLocale(), `delivery.quality.gates.${gate.id}.${field}` as MessageKey, metrics);
+}
+
 export function DeliveryWorkspace() {
   const { t } = useI18n();
   const projectId = useProjectId();
@@ -189,7 +202,7 @@ export function DeliveryWorkspace() {
   return (
     <div className="delivery">
       <PageBand
-        index="PRESS · 05"
+        index={t("delivery.ui.pressIndex")}
         title={t("delivery.requiredState.title")}
         meta={
           <span className="mono">
@@ -237,9 +250,9 @@ export function DeliveryWorkspace() {
                         <XCircle size={14} strokeWidth={2} />
                       )}
                     </span>
-                    <span className="delivery__gate-label">{gate.label}</span>
+                    <span className="delivery__gate-label">{qualityGateText(gate, "label", quality.metrics)}</span>
                     <span className="delivery__gate-message">
-                      {gate.message}
+                      {qualityGateText(gate, "message", quality.metrics)}
                     </span>
                   </div>
                 ))}
@@ -262,9 +275,9 @@ export function DeliveryWorkspace() {
                     <span className="delivery__issue-severity mono">
                       {t(ISSUE_SEVERITY_KEY[issue.severity])}
                     </span>
-                    <p className="delivery__issue-message">{issue.message}</p>
+                    <p className="delivery__issue-message">{qualityIssueText(issue, "message", quality.metrics)}</p>
                     {issue.suggestion ? (
-                      <p className="delivery__issue-hint">{issue.suggestion}</p>
+                      <p className="delivery__issue-hint">{qualityIssueText(issue, "suggestion", quality.metrics)}</p>
                     ) : null}
                   </div>
                 ))}

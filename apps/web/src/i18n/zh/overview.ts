@@ -1,4 +1,7 @@
 export const overview = {
+  ui: {
+    overlook: "OVERLOOK · 02",
+  },
   requiredState: {
     seal: "览",
     title: "项目概览",
@@ -7,6 +10,7 @@ export const overview = {
   loadError: "概览暂时无法加载",
   masthead: {
     emptyPremise: "卷首尚待题。",
+    progressWords: "{committed} 已定稿 · 共 {total} 章节 · {words} 词",
     progress: "{committed} 已定稿 · 共 {total} 章节 · {words} 字",
     lastWriting: "最后动笔 {time}",
     neverWriting: "尚未动笔",

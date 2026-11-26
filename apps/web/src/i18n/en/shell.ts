@@ -51,7 +51,7 @@ export const shell: typeof shellZh = {
     toLight: "Switch to daylight",
   },
   language: {
-    switch: "Switch interface language (中文)",
+    switch: "Switch interface language",
   },
   palette: {
     button: "Command palette (⌘K)",

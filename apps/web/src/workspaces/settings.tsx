@@ -255,7 +255,7 @@ export function SettingsWorkspace() {
   return (
     <div className="settings">
       <PageBand
-        index="SETTINGS · S1"
+        index={t("settings.ui.settingsIndex")}
         title={t("settings.title")}
         meta={
           <span className="settings__band-meta">
@@ -274,7 +274,7 @@ export function SettingsWorkspace() {
 
       <section className="settings__section" aria-label={t("settings.uiLanguage.label")}>
         <header className="settings__section-head">
-          <div><p className="mono">LANGUAGE</p><h2>{t("settings.uiLanguage.label")}</h2></div>
+          <div><p className="mono">{t("settings.ui.language")}</p><h2>{t("settings.uiLanguage.label")}</h2></div>
           <p className="settings__section-note">{t("settings.uiLanguage.hint")}</p>
         </header>
         <div className="settings__language">
@@ -295,7 +295,7 @@ export function SettingsWorkspace() {
 
       <section className="settings__section" aria-label={t("settings.generation.label")}>
         <header className="settings__section-head">
-          <div><p className="mono">GENERATION</p><h2>{t("settings.generation.label")}</h2></div>
+          <div><p className="mono">{t("settings.ui.generation")}</p><h2>{t("settings.generation.label")}</h2></div>
           <p className="settings__section-note">{t("settings.generation.hint")}</p>
         </header>
         <div className="settings__roles">
@@ -317,7 +317,7 @@ export function SettingsWorkspace() {
       <details className="settings__channel-management" aria-label={t("settings.channels.label")}>
         <summary>
           <span className="settings__channel-summary-copy">
-            <span className="mono">CHANNELS</span>
+            <span className="mono">{t("settings.ui.channels")}</span>
             <strong>{t("settings.channels.label")}</strong>
             <span>{t("settings.channels.summaryHint")}</span>
           </span>
@@ -330,7 +330,7 @@ export function SettingsWorkspace() {
         <div className="supply__layout">
         <section className="supply__column" aria-label={t("settings.channels.providersLabel")}>
           <header className="supply__column-head">
-            <span className="supply__column-eyebrow">CHANNEL</span>
+            <span className="supply__column-eyebrow">{t("settings.ui.channel")}</span>
             <p className="supply__column-title">{t("settings.channels.providersLabel")}</p>
             <button type="button" className="supply__mini-action" onClick={() => setProviderEditor("new")}>
               <Plus size={12} aria-hidden="true" /> {t("settings.channels.add")}
@@ -373,7 +373,7 @@ export function SettingsWorkspace() {
 
         <section className="supply__column" aria-label={t("settings.channels.modelsLabel")}>
           <header className="supply__column-head">
-            <span className="supply__column-eyebrow">Model</span>
+            <span className="supply__column-eyebrow">{t("settings.ui.model")}</span>
             <p className="supply__column-title">{selectedProvider ? t("settings.channels.modelsTitle", { name: selectedProvider.name }) : t("settings.channels.modelsTitleEmpty")}</p>
             <button type="button" className="supply__mini-action" disabled={!selectedProvider} onClick={() => setModelEditor("new")}>
               <Plus size={12} aria-hidden="true" /> {t("settings.channels.add")}
@@ -414,7 +414,7 @@ export function SettingsWorkspace() {
 
       <section className="settings__section" aria-label={t("settings.tools.label")}>
         <header className="settings__section-head">
-          <div><p className="mono">ADVANCED</p><h2>{t("settings.tools.label")}</h2></div>
+          <div><p className="mono">{t("settings.ui.advanced")}</p><h2>{t("settings.tools.label")}</h2></div>
           <p className="settings__section-note">
             {trialMode ? t("settings.tools.hintTrial") : t("settings.tools.hintFull")}
           </p>
@@ -450,7 +450,7 @@ export function SettingsWorkspace() {
 
       <section className="settings__section" aria-label={t("settings.driver.label")}>
         <header className="settings__section-head">
-          <div><p className="mono">DRIVER</p><h2>{t("settings.driver.label")}</h2></div>
+          <div><p className="mono">{t("settings.ui.driver")}</p><h2>{t("settings.driver.label")}</h2></div>
           <p className="settings__section-note">
             {t("settings.driver.note", {
               mode: driverMode === "local"
@@ -660,7 +660,7 @@ function SystemBackupsSection() {
     <section className="settings__section delivery__section--backups" aria-label={t("settings.backups.label")}>
       <header className="settings__section-head">
         <div>
-          <p className="mono">DISASTER</p>
+          <p className="mono">{t("settings.ui.disaster")}</p>
           <h2><Archive size={13} strokeWidth={2} aria-hidden="true" /> {t("settings.backups.label")}</h2>
         </div>
         <button
@@ -864,10 +864,10 @@ function ProviderForm({ provider, pending, error, onCancel, onSubmit }: {
       <h3>{provider ? t("settings.provider.formTitleEdit") : t("settings.provider.formTitleNew")}</h3>
       <label>{t("settings.provider.nameLabel")}<input required value={name} onChange={(event) => setName(event.target.value)} /></label>
       <label>{t("settings.provider.protocolLabel")}<select value={wireApi} onChange={(event) => setWireApi(event.target.value as WireApi)}>{WIRE_APIS.map((value) => <option key={value} value={value}>{wireApiLabel(value)}</option>)}</select></label>
-      <label>Base URL<input required type="url" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://api.example.com/v1" /></label>
+      <label>{t("settings.ui.baseUrl")}<input required type="url" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="https://api.example.com/v1" /></label>
       <label>{t("settings.provider.endpointLabel")}<input value={endpoint} onChange={(event) => setEndpoint(event.target.value)} /></label>
       <label>{provider ? t("settings.provider.credentialLabelEdit") : t("settings.provider.credentialLabelNew")}<input type="password" value={credentialRef} onChange={(event) => setCredentialRef(event.target.value)} autoComplete="off" /></label>
-      {wireApi === "anthropic-messages" ? <label>Anthropic Version<input value={anthropicVersion} onChange={(event) => setAnthropicVersion(event.target.value)} /></label> : null}
+      {wireApi === "anthropic-messages" ? <label>{t("settings.ui.anthropicVersion")}<input value={anthropicVersion} onChange={(event) => setAnthropicVersion(event.target.value)} /></label> : null}
       <label className="supply__check"><input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} />{t("common.action.enable")}</label>
       {localError ? <p className="supply__local-error" role="alert">{localError}</p> : null}
       {error ? <ErrorNote error={error} title={t("settings.provider.saveErrorTitle")} /> : null}

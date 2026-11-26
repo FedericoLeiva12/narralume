@@ -1,0 +1,102 @@
+import type { lab as Source } from "../zh/lab";
+
+export const lab: typeof Source = {
+  ui: {
+    score: "puntuación",
+    preview: "VISTA PREVIA-01",
+    fingerprint: "huella",
+    loomIndex: "LABORATORIO · L2",
+  },
+  title: "Laboratorio narrativo",
+  meta: "Búsqueda semántica · Previsiones de trama · Vista previa de impacto · Memoria de la historia",
+  missing: {
+    seal: "N",
+    description:
+      "Seleccionar un proyecto para explorar rumbos de la trama, la memoria y el posible impacto de cambios en la historia.",
+  },
+  authority: {
+    reference: "Referencia",
+    draft: "Borrador",
+    candidate: "Propuesta",
+    confirmed: "Confirmado",
+    locked: "Bloqueado",
+  },
+  actions: {
+    eyebrow: "Mantenimiento explícito · ACCIONES",
+    title: "Generar previsiones y mantener la memoria",
+    directionLabel: "Rumbo que se desea explorar",
+    horizonLabel: "Capítulos de alcance",
+    countLabel: "Cantidad de propuestas",
+    generate: "Generar previsiones",
+    generating: "Generando…",
+    rebuild: "Reconstruir todas las memorias",
+    consolidate: "Consolidar la memoria de trabajo",
+    generateError: "No se pudo generar la previsión",
+    memoryError: "No se pudo completar el mantenimiento de la memoria",
+  },
+  search: {
+    eyebrow: "Búsqueda semántica · BÚSQUEDA-01",
+    title: "Buscar recuerdos relacionados de la historia",
+    placeholder:
+      "Ejemplo: ¿Qué indicios aparecieron antes de que desapareciera la hermana en el capítulo 3?",
+    inputLabel: "Pregunta de búsqueda",
+    button: "Buscar",
+    resultsLabel: "Resultados de búsqueda",
+    error: "La búsqueda falló",
+    empty: "No se encontraron recuerdos relacionados.",
+    hint: "Escribir una pregunta para ver los datos, textos y recuerdos relacionados.",
+  },
+  predictions: {
+    title: "Previsiones de la trama",
+    count: "{count} elementos",
+    loadError: "Las previsiones no están disponibles temporalmente",
+    empty: "Todavía no hay previsiones generadas a partir de simulaciones.",
+    horizon: "Dentro de {horizon} capítulos",
+    stale: "Desactualizado",
+    adopt: "Aceptar",
+    dismiss: "Desestimar",
+    flash: "{status} · «{title}»",
+    status: {
+      candidate: "Pendiente",
+      adopted: "Aceptado",
+      dismissed: "Desestimado",
+    },
+  },
+  memories: {
+    title: "Memoria de la historia · {count}",
+    loadError: "Las memorias no están disponibles temporalmente",
+    empty: "Todavía no hay memorias guardadas",
+  },
+  dryRun: {
+    impacts: {
+      entity: "Afecta al personaje o elemento «{name}» y a sus hechos relacionados.",
+      fact: "Revisar si el hecho del canon «{predicate}» sigue siendo válido.",
+      relationship: "Revisar la relación «{relation}» y las motivaciones de ambas partes.",
+      timelineDirect: "Este acontecimiento incluye directamente a la entidad modificada; revisar su resultado.",
+      timelineDownstream: "Este acontecimiento pertenece a la cadena causal posterior a «{title}» y debe revisarse.",
+      foreshadow: "El cambio afecta a un indicio sin resolver; comprobar cuándo debe resolverse.",
+      foreshadowDependent: "Este indicio depende de «{title}»; los cambios previos afectan a sus condiciones de resolución.",
+      outline: "Se menciona directamente este nodo del esquema; revisar su objetivo, conflicto y resultado.",
+      outlineDescendant: "Este nodo depende de «{title}»; revisarlo junto con el cambio del que depende.",
+    },
+    kinds: {
+      entity: "Personaje o elemento",
+      fact: "Hecho del canon",
+      timeline: "Cronología",
+      foreshadow: "Indicio",
+      outline: "Esquema",
+    },
+    title: "Vista previa de impacto",
+    intro:
+      "Antes de aplicar un cambio, revisar qué datos, capítulos y estados de la historia afectaría.",
+    placeholder: "Ejemplo: hacer que Lin Zhao sea alguien que nunca existió.",
+    inputLabel: "Cambio que se desea evaluar",
+    submit: "Previsualizar impacto",
+    error: "No se pudo previsualizar el impacto",
+    resultLabel: "Resultado de la vista previa de impacto",
+    safe: "Se puede continuar; no se encontraron vínculos en conflicto",
+    unsafe:
+      "No se recomienda continuar; los siguientes elementos tienen dependencias",
+    empty: "Todavía no hay una vista previa de impacto.",
+  },
+};

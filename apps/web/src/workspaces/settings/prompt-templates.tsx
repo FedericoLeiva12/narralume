@@ -1,3 +1,4 @@
+import { PROJECT_LANGUAGES, PROJECT_LANGUAGE_PROFILES } from "@narralume/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, RotateCcw, Save } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -28,10 +29,7 @@ const EXPOSED_PROMPT_KEYS: readonly string[] = [
   "prompt.book-foundation",
 ];
 
-interface BilingualDraft {
-  "zh-CN": string;
-  en: string;
-}
+type LocalizedDraft = Record<string, string>;
 
 /** 面板展示的名称与描述走 i18n 字典（数据库字段仅作未知模板的回退）。 */
 const ITEM_COPY: Record<
@@ -77,7 +75,7 @@ function invariantText(template: HarnessTemplate, locale: Locale): string {
   const trimmed = template.systemInvariants.trim();
   try {
     const parsed = JSON.parse(trimmed) as Record<string, unknown>;
-    const text = parsed[locale];
+    const text = parsed[locale] ?? parsed.en;
     if (typeof text === "string" && text.trim()) return text.trim();
   } catch {
     /* 纯文本原样展示 */
@@ -85,24 +83,16 @@ function invariantText(template: HarnessTemplate, locale: Locale): string {
   return trimmed;
 }
 
-function parseBilingual(template: HarnessTemplate): BilingualDraft {
-  const trimmed = template.effectiveContent.trim();
+export function parseLocalizedPrompt(content: string): LocalizedDraft {
+  const trimmed = content.trim();
   try {
-    const parsed = JSON.parse(trimmed) as Record<string, unknown>;
-    if (
-      typeof parsed["zh-CN"] === "string" &&
-      typeof parsed.en === "string"
-    ) {
-      return { "zh-CN": parsed["zh-CN"], en: parsed.en };
+    const parsed: unknown = JSON.parse(trimmed);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed) &&
+        Object.values(parsed).every((value) => typeof value === "string")) {
+      return parsed as LocalizedDraft;
     }
-  } catch {
-    /* 纯文本内容按中文处理 */
-  }
-  return { "zh-CN": trimmed, en: "" };
-}
-
-function serializeBilingual(draft: BilingualDraft): string {
-  return JSON.stringify({ "zh-CN": draft["zh-CN"], en: draft.en }, null, 2);
+  } catch { /* Legacy plain text belongs only to Chinese. */ }
+  return { "zh-CN": trimmed };
 }
 
 export function PromptTemplatesSection() {
@@ -125,7 +115,7 @@ export function PromptTemplatesSection() {
   return (
     <section className="settings__section" aria-label={t("settings.prompts.label")}>
       <header className="settings__section-head">
-        <div><p className="mono">PROMPTS</p><h2>{t("settings.prompts.label")}</h2></div>
+        <div><p className="mono">{t("settings.ui.prompts")}</p><h2>{t("settings.prompts.label")}</h2></div>
         <p className="settings__section-note">{t("settings.prompts.hint")}</p>
       </header>
       {templatesQuery.isPending ? (
@@ -154,15 +144,15 @@ function PromptTemplateCard({ template }: { template: HarnessTemplate }) {
   const queryClient = useQueryClient();
   // 父级以 `${key}:${version}` 为 key 挂载本卡片：服务端版本变化（保存/恢复/其他
   // 窗口写入）即整体重挂载，本地草稿自然回到最新生效内容，且不受无关刷新影响。
-  const initial = useMemo(() => parseBilingual(template), [template]);
-  const [draft, setDraft] = useState<BilingualDraft>(initial);
+  const initial = useMemo(() => parseLocalizedPrompt(template.effectiveContent), [template]);
+  const [draft, setDraft] = useState<LocalizedDraft>(initial);
 
   const dirty =
-    draft["zh-CN"] !== initial["zh-CN"] || draft.en !== initial.en;
+    JSON.stringify(draft) !== JSON.stringify(initial);
 
   const saveMutation = useMutation({
     mutationFn: () =>
-      updateHarnessTemplate(template, serializeBilingual(draft)),
+      updateHarnessTemplate(template, JSON.stringify(draft, null, 2)),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["harness-templates"] });
     },
@@ -197,31 +187,18 @@ function PromptTemplateCard({ template }: { template: HarnessTemplate }) {
           <strong>{t("settings.prompts.invariantLabel")}</strong>{" "}
           {invariantText(template, locale)}
         </p>
-        <label className="settings__prompt-field">
-          {t("settings.prompts.zhLabel")}
-          <textarea
-            value={draft["zh-CN"]}
-            rows={12}
-            spellCheck={false}
-            onChange={(event) =>
-              setDraft((current) => ({
-                ...current,
-                "zh-CN": event.target.value,
-              }))
-            }
-          />
-        </label>
-        <label className="settings__prompt-field">
-          {t("settings.prompts.enLabel")}
-          <textarea
-            value={draft.en}
-            rows={8}
-            spellCheck={false}
-            onChange={(event) =>
-              setDraft((current) => ({ ...current, en: event.target.value }))
-            }
-          />
-        </label>
+        {PROJECT_LANGUAGES.map((language) => (
+          <label key={language} className="settings__prompt-field">
+            {language === "zh-CN" ? t("settings.prompts.zhLabel") : language === "en" ? t("settings.prompts.enLabel") : PROJECT_LANGUAGE_PROFILES[language].label}
+            <textarea
+              value={draft[language] ?? ""}
+              lang={language}
+              rows={12}
+              spellCheck={false}
+              onChange={(event) => setDraft((current) => ({ ...current, [language]: event.target.value }))}
+            />
+          </label>
+        ))}
         {error ? (
           <ErrorNote error={error} title={t("settings.prompts.saveErrorTitle")} />
         ) : null}

@@ -80,6 +80,66 @@ async function runFoundationOnce(
 }
 
 describe("project language drives AI instruction language", () => {
+  it("creates Spanish books, normalizes regions and protects a resumable task's language", async () => {
+    const captured = { instructions: null as string | null };
+    const { app } = await setup(capturingModel(captured));
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/projects",
+      payload: { requestId: "create-es", title: "El faro", language: "es-AR" },
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const project = created.json() as {
+      id: string;
+      updatedAt: string;
+      language: string;
+    };
+    expect(project.language).toBe("es");
+    const foundation = await app.inject({
+      method: "POST",
+      url: `/api/projects/${project.id}/foundation/generate`,
+      payload: {
+        requestId: "foundation-es",
+        braindump: "Un faro borra los recuerdos.",
+      },
+    });
+    expect(foundation.statusCode, foundation.body).toBe(202);
+    const fresh = (
+      await app.inject({ method: "GET", url: "/api/projects" })
+    ).json() as { updatedAt: string }[];
+    project.updatedAt = fresh[0]!.updatedAt;
+    const update = {
+      title: "El faro",
+      subtitle: null,
+      premise: null,
+      language: "en",
+      archived: false,
+      expectedUpdatedAt: project.updatedAt,
+    };
+    const blocked = await app.inject({
+      method: "PUT",
+      url: `/api/projects/${project.id}`,
+      payload: update,
+    });
+    expect(blocked.statusCode, blocked.body).toBe(409);
+    expect(blocked.json()).toMatchObject({
+      error: { code: "project.language.busy" },
+    });
+    await app.inject({
+      method: "POST",
+      url: `/api/runs/${(foundation.json() as { run: { id: string } }).run.id}/advance`,
+      payload: { projectId: project.id },
+    });
+    expect(captured.instructions).toContain("Idioma de salida: español");
+    expect(captured.instructions).toContain("novela en español");
+    const listed = await app.inject({ method: "GET", url: "/api/projects" });
+    expect(listed.json()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: project.id, language: "es" }),
+      ]),
+    );
+  });
+
   it("renders English system instructions for an English project", async () => {
     const captured = { instructions: null as string | null };
     const { app } = await setup(capturingModel(captured));

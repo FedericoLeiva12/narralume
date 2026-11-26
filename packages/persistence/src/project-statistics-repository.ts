@@ -1,3 +1,8 @@
+import {
+  countWords,
+  normalizeProjectLanguage,
+  PROJECT_LANGUAGE_PROFILES,
+} from "@narralume/domain";
 import type { NarrativeDatabase } from "./database.js";
 
 export interface ProjectStatistics {
@@ -69,7 +74,47 @@ export class SqliteProjectStatisticsRepository {
         ...projectIds,
         ...projectIds,
       ) as unknown as ProjectStatisticsRow[];
-    return new Map(rows.map((row) => [row.project_id, mapStatistics(row)]));
+    const alphabetic = this.database.raw
+      .prepare(
+        `SELECT id, language FROM projects WHERE id IN (${placeholders})`,
+      )
+      .all(...projectIds) as unknown as { id: string; language: string }[];
+    const wordProjects = alphabetic.filter(
+      (project) =>
+        PROJECT_LANGUAGE_PROFILES[
+          normalizeProjectLanguage(project.language) ?? "zh-CN"
+        ].lengthUnit === "words",
+    );
+    const wordCounts = new Map(wordProjects.map((project) => [project.id, 0]));
+    if (wordProjects.length) {
+      const contents = this.database.raw
+        .prepare(
+          `SELECT document.project_id, version.content, project.language FROM documents document
+         JOIN document_versions version ON version.id = document.current_version_id
+         JOIN projects project ON project.id = document.project_id
+         WHERE document.kind = 'chapter' AND document.project_id IN (${wordProjects.map(() => "?").join(", ")})`,
+        )
+        .all(...wordProjects.map((project) => project.id)) as unknown as {
+        project_id: string;
+        content: string;
+        language: string;
+      }[];
+      for (const row of contents)
+        wordCounts.set(
+          row.project_id,
+          (wordCounts.get(row.project_id) ?? 0) +
+            countWords(row.content, row.language),
+        );
+    }
+    return new Map(
+      rows.map((row) => [
+        row.project_id,
+        mapStatistics({
+          ...row,
+          word_count: wordCounts.get(row.project_id) ?? row.word_count,
+        }),
+      ]),
+    );
   }
 }
 

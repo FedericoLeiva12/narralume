@@ -7,7 +7,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLocale } from "../src/i18n";
-import { ImportManager } from "../src/workspaces/delivery/production-tools";
+import { ImportManager, SkillManager } from "../src/workspaces/delivery/production-tools";
 
 function json(value: unknown, status = 200) {
   return Promise.resolve(
@@ -160,4 +160,61 @@ describe("导入管理", () => {
     await vi.waitFor(() => expect(screen.queryByText("第一卷大纲")).not.toBeNull());
     expect(detailReads).toBeGreaterThanOrEqual(2);
   });
+});
+
+it("translates skill scopes in the list and form while submitting contract values", async () => {
+  setLocale("es");
+  const skill = {
+    id: "skill-1",
+    projectId: "p-1",
+    name: "Voz propia",
+    description: null,
+    instructions: "Conservar la voz",
+    scopes: ["chapter", "review"],
+    priority: 0,
+    enabled: true,
+    source: "manual",
+    status: "active",
+    version: 0,
+    createdAt: "2026-11-26T00:00:00.000Z",
+    updatedAt: "2026-11-26T00:00:00.000Z",
+  };
+  let saved: { scopes: string[] } | undefined;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/projects/p-1/writing-skills") return json([skill]);
+      if (url === "/api/writing-skills/skill-1" && init?.method === "PUT") {
+        saved = JSON.parse(String(init.body));
+        return json({ ...skill, ...saved, version: 1 });
+      }
+      throw new Error(`unexpected request ${url}`);
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <SkillManager projectId="p-1" />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /Voz propia/ }));
+  expect(
+    screen.getByText("Habilitar · Capítulo, Revisión"),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: "Capítulo" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Revisión" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Todos" })).not.toBeChecked();
+  expect(
+    screen.getByRole("checkbox", { name: "Coescritura" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("checkbox", { name: "Reescritura" }),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Guardar habilidad" }));
+  await vi.waitFor(() => expect(saved?.scopes).toEqual(["chapter", "review"]));
 });

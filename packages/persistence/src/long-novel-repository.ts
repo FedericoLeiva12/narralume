@@ -1,8 +1,13 @@
-import { sha256Hex } from "@narralume/domain";
+import {
+  sha256Hex,
+  localizedText,
+  normalizeProjectLanguage,
+} from "@narralume/domain";
 
 import type { NarrativeDatabase } from "./database.js";
 import { PersistenceNotFoundError } from "./project-repository.js";
 import { SqliteRetrievalRepository } from "./retrieval-repository.js";
+import { PREDICTION_TEXT } from "./long-novel-copy.js";
 
 export type MemoryLayer = "working" | "episodic" | "semantic";
 export type MemoryStatus = "active" | "stale" | "retired";
@@ -79,6 +84,7 @@ interface PredictionFact {
 interface PredictionContext {
   project: {
     title: string;
+    language: string;
     premise: string | null;
     phase: string;
     archived_at: string | null;
@@ -112,6 +118,8 @@ export interface DryRunFinding {
   sourceId: string;
   label: string;
   impact: string;
+  code?: string;
+  vars?: Readonly<Record<string, string | number>>;
   severity: "info" | "warning";
 }
 
@@ -142,6 +150,11 @@ export class SqliteLongNovelRepository {
   rebuildMemories(projectId: string, now: string): NarrativeMemory[] {
     this.requireProject(projectId);
     const summaries = this.latestSummaries(projectId);
+    const language = (
+      this.database.raw
+        .prepare("SELECT language FROM projects WHERE id = ?")
+        .get(projectId) as { language: string }
+    ).language;
     this.database.transaction(() => {
       this.database.raw
         .prepare(
@@ -189,7 +202,7 @@ export class SqliteLongNovelRepository {
             layer,
             summary.scope_type,
             summary.scope_id,
-            `${scopeLabel(summary.scope_type)} · ${summary.scope_id}`,
+            `${scopeLabel(summary.scope_type, language)} · ${summary.scope_id}`,
             summary.summary,
             summary.state_delta_json,
             summary.source_hash,
@@ -204,6 +217,19 @@ export class SqliteLongNovelRepository {
   }
 
   consolidateSleep(projectId: string, now: string): NarrativeMemory | null {
+    const language = (
+      this.database.raw
+        .prepare("SELECT language FROM projects WHERE id = ?")
+        .get(projectId) as { language: string } | undefined
+    )?.language;
+    const title = localizedText(
+      {
+        "zh-CN": "睡眠整理",
+        en: "Memory consolidation",
+        es: "Consolidación de memorias",
+      },
+      normalizeProjectLanguage(language) ?? "zh-CN",
+    );
     const sources = this.listMemories(projectId).filter(
       (memory) => memory.layer === "episodic",
     );
@@ -232,8 +258,9 @@ export class SqliteLongNovelRepository {
         `INSERT INTO narrative_memories(
            id, project_id, layer, scope_type, scope_id, title, content,
            state_delta_json, source_hash, status, refreshed_at, created_at, updated_at
-         ) VALUES (?, ?, 'semantic', 'sleep', ?, '睡眠整理', ?, ?, ?, 'active', ?, ?, ?)
+         ) VALUES (?, ?, 'semantic', 'sleep', ?, ?, ?, ?, ?, 'active', ?, ?, ?)
          ON CONFLICT(project_id, layer, scope_type, scope_id, source_hash) DO UPDATE SET
+           title = excluded.title,
            content = excluded.content,
            state_delta_json = excluded.state_delta_json,
            source_hash = excluded.source_hash,
@@ -245,6 +272,7 @@ export class SqliteLongNovelRepository {
         id,
         projectId,
         sourceHash,
+        title,
         content,
         JSON.stringify(stateDelta),
         sourceHash,
@@ -286,8 +314,15 @@ export class SqliteLongNovelRepository {
     now: string,
   ): PlotPrediction[] {
     this.requireProject(projectId);
-    const { outline, foreshadows, intent, relationships, facts, fingerprint } =
-      this.predictionContext(projectId);
+    const {
+      project,
+      outline,
+      foreshadows,
+      intent,
+      relationships,
+      facts,
+      fingerprint,
+    } = this.predictionContext(projectId);
     const generationFingerprint = sha256(
       stableJson({
         contextFingerprint: fingerprint,
@@ -296,6 +331,7 @@ export class SqliteLongNovelRepository {
       }),
     );
     const seeds = predictionSeeds(
+      project.language,
       input.direction,
       outline,
       foreshadows,
@@ -433,6 +469,8 @@ export class SqliteLongNovelRepository {
         sourceId: entity.id,
         label: entity.name,
         impact: `将影响人物/设定“${entity.name}”及其关联事实。`,
+        code: "entity",
+        vars: { name: entity.name },
         severity: "info",
       });
       const facts = this.database.raw
@@ -451,6 +489,8 @@ export class SqliteLongNovelRepository {
           sourceId: fact.id,
           label: fact.predicate,
           impact: `需复核正典事实“${fact.predicate}”是否仍成立。`,
+          code: "fact",
+          vars: { predicate: fact.predicate },
           severity: "warning",
         });
     }
@@ -471,6 +511,8 @@ export class SqliteLongNovelRepository {
           sourceId: relationship.id,
           label: relationship.relation,
           impact: `需复核关联关系“${relationship.relation}”及双方动机。`,
+          code: "relationship",
+          vars: { relation: relationship.relation },
           severity: "warning",
         });
       const directEvents = this.database.raw
@@ -491,6 +533,7 @@ export class SqliteLongNovelRepository {
           sourceId: event.id,
           label: event.title,
           impact: "该时间线事件直接包含被改动实体，需要重验参与结果。",
+          code: "timeline-direct",
           severity: "warning",
         });
         const descendants = this.database.raw
@@ -515,6 +558,8 @@ export class SqliteLongNovelRepository {
             sourceId: descendant.id,
             label: descendant.title,
             impact: `该事件位于“${event.title}”的下游因果链，需重新验证。`,
+            code: "timeline-downstream",
+            vars: { title: event.title },
             severity: "warning",
           });
       }
@@ -532,6 +577,7 @@ export class SqliteLongNovelRepository {
         sourceId: clue.id,
         label: clue.title,
         impact: "该改动触及尚未回收的伏笔，需要确认兑现窗口。",
+        code: "foreshadow",
         severity: "warning",
       });
       const dependents = this.database.raw
@@ -557,6 +603,8 @@ export class SqliteLongNovelRepository {
           sourceId: dependent.id,
           label: dependent.title,
           impact: `该伏笔依赖“${clue.title}”，上游变化会传递到其回收条件。`,
+          code: "foreshadow-dependent",
+          vars: { title: clue.title },
           severity: "warning",
         });
     }
@@ -573,6 +621,7 @@ export class SqliteLongNovelRepository {
         sourceId: node.id,
         label: node.title,
         impact: "该大纲节点被直接提及，需要复核目标、冲突与结果。",
+        code: "outline",
         severity: "warning",
       });
       const descendants = this.database.raw
@@ -597,6 +646,8 @@ export class SqliteLongNovelRepository {
           sourceId: descendant.id,
           label: descendant.title,
           impact: `该节点是“${node.title}”的下游结构，需要随上游变更复核。`,
+          code: "outline-descendant",
+          vars: { title: node.title },
           severity: "warning",
         });
     }
@@ -627,7 +678,7 @@ export class SqliteLongNovelRepository {
   private predictionContext(projectId: string): PredictionContext {
     const project = this.database.raw
       .prepare(
-        "SELECT title, premise, phase, archived_at FROM projects WHERE id = ?",
+        "SELECT title, language, premise, phase, archived_at FROM projects WHERE id = ?",
       )
       .get(projectId) as PredictionContext["project"] | undefined;
     if (!project) throw new PersistenceNotFoundError("project", projectId);
@@ -845,55 +896,62 @@ function memoryLayer(scopeType: string): MemoryLayer {
   return "semantic";
 }
 
-function scopeLabel(scopeType: string): string {
-  return (
+function scopeLabel(scopeType: string, language: string): string {
+  const labels = localizedText<Record<string, string>>(
     {
-      scene: "场景",
-      chapter: "章节",
-      arc: "故事弧",
-      volume: "卷",
-      book: "全书",
-      session: "会话",
-    }[scopeType] ?? scopeType
+      "zh-CN": {
+        scene: "场景",
+        chapter: "章节",
+        arc: "故事弧",
+        volume: "卷",
+        book: "全书",
+        session: "会话",
+      },
+      en: {
+        scene: "Scene",
+        chapter: "Chapter",
+        arc: "Arc",
+        volume: "Volume",
+        book: "Book",
+        session: "Session",
+      },
+      es: {
+        scene: "Escena",
+        chapter: "Capítulo",
+        arc: "Arco",
+        volume: "Volumen",
+        book: "Libro",
+        session: "Sesión",
+      },
+    },
+    normalizeProjectLanguage(language) ?? "zh-CN",
   );
+  return labels[scopeType] ?? scopeType;
 }
 
 function predictionSeeds(
+  language: string,
   direction: string,
-  outline: Array<{
-    id: string;
-    title: string;
-    summary: string | null;
-    conflict: string | null;
-  }>,
-  foreshadows: Array<{
-    id: string;
-    title: string;
-    description: string;
-    status: string;
-  }>,
-  intent:
-    | {
-        promise: string | null;
-        ending_direction: string | null;
-        current_focus: string | null;
-      }
-    | undefined,
-  relationships: Array<{
-    id: string;
-    relation: string;
-    intensity: number | null;
-    source_name: string;
-    target_name: string;
-  }>,
-  facts: Array<{
-    id: string;
-    subject_name: string;
-    predicate: string;
-    object_value: string | null;
-    authority: string;
-  }>,
+  outline: PredictionOutline[],
+  foreshadows: PredictionForeshadow[],
+  intent: PredictionIntent | undefined,
+  relationships: PredictionRelationship[],
+  facts: PredictionFact[],
 ) {
+  const copy = localizedText(
+    PREDICTION_TEXT,
+    normalizeProjectLanguage(language) ?? "zh-CN",
+  );
+  const text = (
+    key: keyof typeof copy,
+    vars: Record<string, string | number> = {},
+  ) =>
+    copy[key].replace(/\{(\w+)\}/g, (match, name: string) =>
+      name in vars ? String(vars[name]) : match,
+    );
+  const advance = direction.trim()
+    ? text("direction", { direction: direction.trim() })
+    : copy.defaultDirection;
   const result: Array<{
     title: string;
     summary: string;
@@ -901,67 +959,84 @@ function predictionSeeds(
     risks: string[];
     sourceIds: string[];
   }> = [];
-  for (const relationship of relationships.slice(0, 2))
+  for (const relationship of relationships.slice(0, 2)) {
+    const vars = {
+      source: relationship.source_name,
+      target: relationship.target_name,
+      relation: relationship.relation,
+      direction: advance,
+      intensity: relationship.intensity ?? copy.unknown,
+    };
     result.push({
-      title: `检验${relationship.source_name}与${relationship.target_name}的${relationship.relation}`,
-      summary: `${inputDirection(direction)}通过一次必须共同承担后果的选择，检验“${relationship.relation}”是否会强化、反转或破裂。`,
-      impact: [
-        `关系强度：${relationship.intensity ?? "未知"}`,
-        `双方：${relationship.source_name} / ${relationship.target_name}`,
-      ],
-      risks: ["角色动机需要当前章节证据", "关系变化必须在结算中留痕"],
+      title: text("relationshipTitle", vars),
+      summary: text("relationshipSummary", vars),
+      impact: [text("intensity", vars), text("parties", vars)],
+      risks: [copy.relationshipRisk1, copy.relationshipRisk2],
       sourceIds: [relationship.id],
     });
-  for (const fact of facts.slice(0, 2))
+  }
+  for (const fact of facts.slice(0, 2)) {
+    const vars = {
+      subject: fact.subject_name,
+      predicate: fact.predicate,
+      value: fact.object_value ?? "",
+      direction: advance,
+      authority: fact.authority === "locked" ? copy.locked : copy.confirmed,
+    };
     result.push({
-      title: `兑现「${fact.subject_name}·${fact.predicate}」的后果`,
-      summary: `${inputDirection(direction)}让“${fact.subject_name}${fact.predicate}${fact.object_value ?? ""}”不再只是背景设定，而是限制本次选择的代价。`,
-      impact: [
-        `${fact.authority === "locked" ? "锁定" : "确认"}正典参与因果`,
-        "减少设定与剧情脱节",
-      ],
-      risks: ["不得篡改事实本身", "需避免生硬解释设定"],
+      title: text("factTitle", vars),
+      summary: text("factSummary", vars),
+      impact: [text("authority", vars), copy.factImpact],
+      risks: [copy.factRisk1, copy.factRisk2],
       sourceIds: [fact.id],
     });
+  }
   for (const node of outline.slice(0, 2))
     result.push({
-      title: `推进「${node.title}」`,
-      summary: `${direction || "沿当前故事承诺推进"}；让“${node.title}”的冲突产生不可逆后果。${node.summary ?? ""}`,
+      title: text("chapterTitle", { title: node.title }),
+      summary: text("chapterSummary", {
+        direction: direction || copy.chapterDirection,
+        title: node.title,
+        summary: node.summary ?? "",
+      }),
       impact: [
-        "推进主线",
-        node.conflict ? `兑现冲突：${node.conflict}` : "建立新的因果链",
+        copy.chapterImpact,
+        node.conflict
+          ? text("conflict", { conflict: node.conflict })
+          : copy.causalChain,
       ],
-      risks: ["过早消耗主线张力", "需要复核人物动机"],
+      risks: [copy.chapterRisk1, copy.chapterRisk2],
       sourceIds: [node.id],
     });
   for (const clue of foreshadows.slice(0, 2))
     result.push({
-      title: `放大伏笔「${clue.title}」`,
-      summary: `让“${clue.title}”从背景线索转为角色必须回应的事件，但暂不完全揭底。`,
-      impact: ["提高线索可见度", "连接后续回收窗口"],
-      risks: ["信息释放过快", "可能削弱悬念"],
+      title: text("clueTitle", { title: clue.title }),
+      summary: text("clueSummary", { title: clue.title }),
+      impact: [copy.clueImpact1, copy.clueImpact2],
+      risks: [copy.clueRisk1, copy.clueRisk2],
       sourceIds: [clue.id],
     });
   result.push({
-    title: "反向施压",
-    summary: `从与“${intent?.current_focus ?? (direction || "当前目标")}”相反的方向制造代价，检验角色是否仍会坚持。`,
-    impact: ["强化角色能动性", "显露主题代价"],
-    risks: ["偏离作者当前意图", "需要新的铺垫"],
+    title: copy.oppositeTitle,
+    summary: text("oppositeSummary", {
+      focus: intent?.current_focus ?? (direction || copy.goal),
+    }),
+    impact: [copy.oppositeImpact1, copy.oppositeImpact2],
+    risks: [copy.oppositeRisk1, copy.oppositeRisk2],
     sourceIds: [],
   });
   result.push({
-    title: "陌生变量",
-    summary: `引入一个不直接推翻现有正典的新变量，让“${direction || "当前计划"}”出现第二种解释。`,
-    impact: ["扩展选择空间", "制造信息差"],
-    risks: ["增加认知负担", "需要在后续章节回收"],
+    title: copy.variableTitle,
+    summary: text("variableSummary", { direction: direction || copy.plan }),
+    impact: [copy.variableImpact1, copy.variableImpact2],
+    risks: [copy.variableRisk1, copy.variableRisk2],
     sourceIds: [],
   });
   result.push({
-    title: "延迟兑现",
-    summary:
-      "暂缓主线答案，先让角色为一次看似较小的选择支付代价，再把后果接回主线。",
-    impact: ["积累因果势能", "保留悬念"],
-    risks: ["节奏可能变慢", "必须留下明确推进信号"],
+    title: copy.delayTitle,
+    summary: copy.delaySummary,
+    impact: [copy.delayImpact1, copy.delayImpact2],
+    risks: [copy.delayRisk1, copy.delayRisk2],
     sourceIds: [],
   });
   return result;
@@ -969,11 +1044,6 @@ function predictionSeeds(
 
 function stableId(...parts: string[]): string {
   return `${parts[0]}-${sha256(parts.join("\0")).slice(0, 24)}`;
-}
-
-function inputDirection(direction: string): string {
-  const normalized = direction.trim();
-  return normalized ? `沿“${normalized}”推进，` : "沿当前故事承诺推进，";
 }
 
 function sha256(value: string): string {

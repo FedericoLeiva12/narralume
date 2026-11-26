@@ -34,7 +34,7 @@ Common global entries:
 
 "Kernel online" in the lower-left corner means the current data driver can respond to requests; it does not guarantee that a model provider is usable. Model connections are probed separately from the provider cards in "Settings".
 
-The interface supports both Chinese and English; switch it under "Interface language" in "Settings". The quoted names in this guide follow the English UI.
+The interface supports Chinese, English, and Spanish; switch it under "Interface language" in "Settings". This preference is saved in the browser and does not change a book's writing language. The quoted names in this guide follow the English UI.
 
 ## Shelf: manage works
 

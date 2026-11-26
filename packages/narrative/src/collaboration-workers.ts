@@ -43,6 +43,7 @@ import { outlineContextSources } from "./outline-context.js";
 import {
   authoredInstructions,
   instructionsFor,
+  textFor,
   promptLanguageOf,
   workCraftLayer,
 } from "./prompt-language.js";
@@ -324,7 +325,7 @@ export class CollaborationWorkerSuite {
       sourceType: "story_persona",
       sourceId: speakerPersona.id,
     });
-    const profileContent = instructionsFor(project.language, {
+    const profileContent = textFor(project.language, {
       "zh-CN": [
         speakerPersona.profile.personality
           ? `性格参考：${speakerPersona.profile.personality}`
@@ -353,7 +354,7 @@ export class CollaborationWorkerSuite {
         id: `room-speaker-profile:${speakerPersona.id}`,
         kind: "session",
         label: `${
-          promptLanguageOf(project.language) === "en"
+          promptLanguageOf(project.language) !== "zh-CN"
             ? "Current character card reference"
             : "当前角色卡参考"
         } · ${speakerPersona.name}`,
@@ -584,7 +585,7 @@ export class CollaborationWorkerSuite {
         id: "lore-entry:" + entry.entryId,
         kind: "retrieval",
         label:
-          (promptLanguageOf(project.language) === "en"
+          (promptLanguageOf(project.language) !== "zh-CN"
             ? "World lore"
             : "世界信息") +
           " · " +

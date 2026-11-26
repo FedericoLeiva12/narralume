@@ -367,6 +367,8 @@ export interface DryRunResult {
     sourceId: string;
     label: string;
     impact: string;
+    code?: string;
+    vars?: Record<string, string | number>;
     severity: "info" | "warning";
   }[];
 }
@@ -723,6 +725,8 @@ export interface ProjectQualityReport {
   generatedAt: string;
   metrics: Record<string, number>;
   issues: {
+    code?: string;
+    vars?: Record<string, string | number>;
     id: string;
     category: "structure" | "manuscript" | "canon" | "continuity" | "workflow";
     severity: "info" | "warning" | "error";

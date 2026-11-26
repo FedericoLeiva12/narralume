@@ -50,7 +50,7 @@ export const shell = {
     toLight: "切换日色",
   },
   language: {
-    switch: "切换界面语言（English）",
+    switch: "切换界面语言",
   },
   palette: {
     button: "命令面板（⌘K）",

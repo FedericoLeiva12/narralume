@@ -4,7 +4,7 @@ import "./shelf/shelf.css";
 const trialMode = import.meta.env.VITE_TRIAL_MODE === "1";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AUTOMATION_DEFAULTS } from "@narralume/contracts";
+import { AUTOMATION_DEFAULTS, PROJECT_LANGUAGES, PROJECT_LANGUAGE_PROFILES } from "@narralume/contracts";
 import Lenis from "lenis";
 import {
   Archive,
@@ -41,8 +41,6 @@ import { ErrorNote } from "../components/error-note";
 import { IconButton } from "../components/icon-button";
 import { Skeleton } from "../components/skeleton";
 import {
-  LOCALES,
-  LOCALE_LABELS,
   getLocale,
   translate,
   useI18n,
@@ -257,7 +255,7 @@ export function ShelfWorkspace() {
           {t("shelf.ghost")}
         </p>
         <h1 className="shelf__title">{t("shelf.title")}</h1>
-        <p className="shelf__kicker mono">01 · Stacks</p>
+        <p className="shelf__kicker mono">{t("shelf.ui.stacks")}</p>
         {trialMode ? (
           <p className="shelf__kicker" role="note">
             {t("shelf.trialNote")}
@@ -392,7 +390,7 @@ export function ShelfWorkspace() {
                 </p>
                 <div className="shelf-book__meta mono">
                   <span>{t("shelf.book.chapters", { count: chapterCount(project) })}</span>
-                  <span>{t("common.state.characters", { count: project.wordCount ?? 0 })}</span>
+                  <span>{t(PROJECT_LANGUAGE_PROFILES[project.language].lengthUnit === "words" ? "common.state.words" : "common.state.characters", { count: project.wordCount ?? 0 })}</span>
                   <span>{formatRelativeDate(project.updatedAt)}</span>
                 </div>
               </div>
@@ -800,9 +798,9 @@ function CreateDialog({
             value={language}
             onChange={(event) => setLanguage(event.target.value as ProjectLanguage)}
           >
-            {LOCALES.map((locale) => (
+            {PROJECT_LANGUAGES.map((locale) => (
               <option key={locale} value={locale}>
-                {LOCALE_LABELS[locale]}
+                {PROJECT_LANGUAGE_PROFILES[locale].label}
               </option>
             ))}
           </select>
@@ -917,7 +915,7 @@ function CoverCropDialog({
         aria-label={t("shelf.crop.title")}
         data-lenis-prevent
       >
-        <p className="shelf-dialog__eyebrow mono">COVER CROP</p>
+        <p className="shelf-dialog__eyebrow mono">{t("shelf.ui.coverCrop")}</p>
         <h2 className="shelf-dialog__title">{t("shelf.crop.title")}</h2>
         <p className="shelf-dialog__note">
           {t("shelf.crop.note")}
@@ -1273,9 +1271,9 @@ function BookEditDialog({
                 value={language}
                 onChange={(event) => setLanguage(event.target.value as ProjectLanguage)}
               >
-                {LOCALES.map((locale) => (
+                {PROJECT_LANGUAGES.map((locale) => (
                   <option key={locale} value={locale}>
-                    {LOCALE_LABELS[locale]}
+                    {PROJECT_LANGUAGE_PROFILES[locale].label}
                   </option>
                 ))}
               </select>

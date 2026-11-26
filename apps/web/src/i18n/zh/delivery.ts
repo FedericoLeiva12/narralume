@@ -1,4 +1,72 @@
 export const delivery = {
+  ui: {
+    assets: "PRODUCTION ASSETS",
+    scope: "Scope",
+    pressIndex: "PRESS · 05",
+  },
+  quality: {
+  "issues": {
+    "premise": {
+      "message": "作品尚无一句话命题",
+      "suggestion": "在作者意图中固定核心冲突"
+    },
+    "promise": {
+      "message": "尚未定义对读者的核心承诺",
+      "suggestion": "补充并锁定作者意图"
+    },
+    "chapters": {
+      "message": "大纲中没有章节节点",
+      "suggestion": "建立章节或先运行滚动规划"
+    },
+    "manuscript": {
+      "message": "尚无可交付正文",
+      "suggestion": "写作、导入或采纳至少一个场景"
+    },
+    "emptyDocument": {
+      "message": "《{title}》仍是空稿",
+      "suggestion": "写入正文或归档该稿件"
+    },
+    "candidateFacts": {
+      "message": "有 {candidateFacts} 条候选正典尚未裁定",
+      "suggestion": "在故事圣经中确认、提升或丢弃候选"
+    },
+    "unresolvedForeshadows": {
+      "message": "有 {unresolvedForeshadows} 条伏笔仍在进行",
+      "suggestion": "导出前确认它们属于有意保留，而非遗漏"
+    },
+    "openComments": {
+      "message": "有 {openComments} 条稿件评论尚未解决",
+      "suggestion": "逐条处理或明确保留到下一轮修订"
+    },
+    "style": {
+      "message": "没有启用的风格档案",
+      "suggestion": "如需稳定长篇文风，可从样稿拆解或手动建立档案"
+    }
+  },
+  "gates": {
+    "author-promise": {
+      "label": "作者承诺已锁定",
+      "message": "交付前必须明确作品向读者兑现的核心体验。"
+    },
+    "chapter-plan": {
+      "label": "章节结构已建立",
+      "message": "至少建立一个章节节点，确保导出结构可验证。"
+    },
+    "chapter-commitment": {
+      "label": "规划章节均已提交",
+      "message": "已提交 {committedChapters}/{chapters} 章；未完成章节不能被软评分掩盖。"
+    },
+    "manuscript-present": {
+      "label": "正文已形成可交付工件",
+      "message": "当前正文 {manuscriptCharacters} 字符；达到 1,000 字符后才进入交付判断。"
+    },
+    "no-blocking-errors": {
+      "label": "没有结构或稿件阻断错误",
+      "message": "先解决所有标记为阻断的问题。"
+    }
+  }
+},
+
   requiredState: {
     seal: "付",
     title: "交付",

@@ -1,22 +1,44 @@
-import type { ProjectLanguage } from "@narralume/contracts";
+import {
+  DEFAULT_PROJECT_LANGUAGE,
+  PROJECT_LANGUAGE_PROFILES,
+  normalizeProjectLanguage,
+  localizedText,
+  type LocalizedText,
+  type ProjectLanguage,
+} from "@narralume/domain";
+
+export function outputLanguageInstructions(language: ProjectLanguage): string {
+  return PROJECT_LANGUAGE_PROFILES[language].outputInstructions;
+}
 
 /** AI 指令与产出跟随作品语言（project.language），与界面语言无关。
  *  未知值回落中文，覆盖存量数据与缺省路径。 */
 export function promptLanguageOf(
   language: string | null | undefined,
 ): ProjectLanguage {
-  return language === "en" ? "en" : "zh-CN";
+  return normalizeProjectLanguage(language) ?? DEFAULT_PROJECT_LANGUAGE;
 }
 
-/** 按项目语言取双语指令表并拼接为 system instructions。 */
+/** Use the project language or shared English instructions, then enforce the output language. */
 export function instructionsFor(
   language: string | null | undefined,
-  table: Record<ProjectLanguage, readonly string[]>,
+  table: LocalizedText<readonly string[]>,
 ): string {
-  return table[promptLanguageOf(language)].join("\n");
+  const selected = promptLanguageOf(language);
+  return [textFor(language, table), outputLanguageInstructions(selected)]
+    .filter(Boolean)
+    .join("\n");
 }
 
-/** 解析模板生效内容：双语 JSON（{"zh-CN": "...", "en": "..."}）；纯文本视为中文。 */
+/** Localized context data must not acquire system instructions. */
+export function textFor(
+  language: string | null | undefined,
+  table: LocalizedText<readonly string[]>,
+): string {
+  return localizedText(table, promptLanguageOf(language)).join("\n");
+}
+
+/** Resolve a localized override; legacy plain text applies only to Chinese. */
 export function editableInstructionOf(
   content: string,
   language: ProjectLanguage,
@@ -25,10 +47,10 @@ export function editableInstructionOf(
   if (!trimmed) return null;
   try {
     const parsed = JSON.parse(trimmed) as Record<string, unknown>;
-    const text = parsed[language];
+    const text = parsed && typeof parsed === "object" ? parsed[language] : null;
     return typeof text === "string" && text.trim() ? text.trim() : null;
   } catch {
-    return language === "en" ? null : trimmed;
+    return language === "zh-CN" ? trimmed : null;
   }
 }
 
@@ -37,14 +59,14 @@ export function editableInstructionOf(
 export function workCraftLayer(options: {
   language: ProjectLanguage;
   templateContent: string | null;
-  fallback: Record<ProjectLanguage, string>;
+  fallback: LocalizedText<string>;
 }): string {
   const { language, templateContent, fallback } = options;
   const authored =
     templateContent === null
       ? null
       : editableInstructionOf(templateContent, language);
-  return (authored ?? fallback[language]).trim();
+  return (authored ?? localizedText(fallback, language)).trim();
 }
 
 /** 替换式指令组装：模板生效内容整体替换默认写作层；可选 craft 为作品写作法，
@@ -52,8 +74,8 @@ export function workCraftLayer(options: {
 export function authoredInstructions(options: {
   language: ProjectLanguage;
   templateContent: string | null;
-  fallback: Record<ProjectLanguage, string>;
-  invariants: Record<ProjectLanguage, string>;
+  fallback: LocalizedText<string>;
+  invariants: LocalizedText<string>;
   craft?: string | null;
 }): string {
   const { language, templateContent, fallback, invariants, craft } = options;
@@ -65,7 +87,12 @@ export function authoredInstructions(options: {
     craft && craft.trim()
       ? `<writing-craft>\n${craft.trim()}\n</writing-craft>`
       : null;
-  return [authored ?? fallback[language], craftBlock, invariants[language]]
+  return [
+    authored ?? localizedText(fallback, language),
+    craftBlock,
+    localizedText(invariants, language),
+    outputLanguageInstructions(language),
+  ]
     .filter((part) => part !== null && part.trim().length > 0)
     .join("\n");
 }

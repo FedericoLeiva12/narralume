@@ -1,6 +1,20 @@
 import type { settings as settingsZh } from "../zh/settings";
 
 export const settings: typeof settingsZh = {
+  ui: {
+    prompts: "PROMPTS",
+    language: "LANGUAGE",
+    generation: "GENERATION",
+    channels: "CHANNELS",
+    channel: "CHANNEL",
+    model: "Model",
+    advanced: "ADVANCED",
+    driver: "DRIVER",
+    disaster: "DISASTER",
+    baseUrl: "Base URL",
+    anthropicVersion: "Anthropic Version",
+    settingsIndex: "SETTINGS · S1",
+  },
   uiLanguage: {
     label: "Interface language",
     hint: "Switches the UI display language only; project content and model prompts are unaffected.",

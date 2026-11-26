@@ -6,22 +6,21 @@
  *  - 结构不变量（invariants）：锁定正典、输出格式、ID 引用等硬约束，始终由代码追加，
  *    不进入模板编辑；systemInvariants 字段仅用于展示。
  *
- *  模板内容为双语 JSON：{"zh-CN": string, "en": string}，按 project.language 取用，
+ *  模板内容为按语言标签映射的多语 JSON，按 project.language 取用，
  *  与界面语言无关。 */
-export type PromptLanguage = "zh-CN" | "en";
+import { type LocalizedText, type ProjectLanguage } from "@narralume/domain";
+import { SPANISH_PROMPT_INSTRUCTIONS } from "./spanish-prompts.js";
 
-export interface BilingualPromptText {
-  "zh-CN": string;
-  en: string;
-}
+export type PromptLanguage = ProjectLanguage;
+export type LocalizedPromptText = LocalizedText<string>;
 
 export interface PromptTemplateDefinition {
   id: string;
   key: string;
   name: string;
   description: string;
-  invariants: BilingualPromptText;
-  instructions: BilingualPromptText;
+  invariants: LocalizedPromptText;
+  instructions: LocalizedPromptText;
 }
 
 const SCENE_PLAN: PromptTemplateDefinition = {
@@ -330,13 +329,19 @@ export const PROMPT_TEMPLATE_DEFINITIONS: readonly PromptTemplateDefinition[] =
     LINE_EDIT,
     COCREATE_ADOPTION,
     BOOK_FOUNDATION,
-  ];
+  ].map((definition) => ({
+    ...definition,
+    instructions: {
+      ...definition.instructions,
+      es: SPANISH_PROMPT_INSTRUCTIONS[definition.key]!,
+    },
+  }));
 
-/** 序列化为模板存储内容（双语 JSON）。 */
-export function serializeBilingualPromptText(
-  text: BilingualPromptText,
+/** Serialize every language entry without dropping future languages。 */
+export function serializeLocalizedPromptText(
+  text: LocalizedPromptText,
 ): string {
-  return JSON.stringify({ "zh-CN": text["zh-CN"], en: text.en }, null, 2);
+  return JSON.stringify(text, null, 2);
 }
 
 export class PromptTemplateError extends Error {
@@ -349,17 +354,21 @@ export class PromptTemplateError extends Error {
   }
 }
 
-function isBilingualPromptContent(value: unknown): boolean {
+function isLocalizedPromptContent(value: unknown): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const record = value as Record<string, unknown>;
+  const entries = Object.entries(value);
   return (
-    typeof record["zh-CN"] === "string" &&
-    (record["zh-CN"] as string).trim().length > 0 &&
-    typeof record.en === "string"
+    entries.length > 0 &&
+    entries.every(
+      ([key, text]) =>
+        /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(key) &&
+        typeof text === "string",
+    ) &&
+    entries.some(([, text]) => (text as string).trim().length > 0)
   );
 }
 
-/** 校验写入的提示词模板内容：双语 JSON（{"zh-CN": string, "en": string}）
+/** Validate a multilingual language-tag → text map
  *  或纯文本（视为中文，仅覆盖中文指令层）。 */
 export function validatePromptTemplateContent(content: string): void {
   const trimmed = content.trim();
@@ -373,10 +382,10 @@ export function validatePromptTemplateContent(content: string): void {
       `Prompt template content is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  if (!isBilingualPromptContent(parsed))
+  if (!isLocalizedPromptContent(parsed))
     throw new PromptTemplateError(
       "prompt.template.invalid",
-      'Prompt template JSON content must be {"zh-CN": string, "en": string}',
+      "Prompt template JSON content must map language tags to strings",
     );
 }
 
@@ -387,11 +396,11 @@ function definitionOf(key: string): PromptTemplateDefinition {
 }
 
 /** worker 组装指令时的回退默认值（与种子同源）。 */
-export function promptDefaultInstructions(key: string): BilingualPromptText {
+export function promptDefaultInstructions(key: string): LocalizedPromptText {
   return definitionOf(key).instructions;
 }
 
 /** worker 追加的结构不变量（与种子同源）。 */
-export function promptInvariants(key: string): BilingualPromptText {
+export function promptInvariants(key: string): LocalizedPromptText {
   return definitionOf(key).invariants;
 }
